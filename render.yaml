@@ -1,0 +1,24 @@
+# Render Blueprint for the ToolRent mini-server.
+# Render reads this file from the repository root.
+# Docs: https://render.com/docs/blueprint-spec
+services:
+  - type: web
+    name: toolrent-server
+    runtime: node
+    plan: free
+    region: singapore
+    rootDir: toolrent-server
+    buildCommand: npm install
+    startCommand: npm start
+    healthCheckPath: /health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      # Full service-account JSON as a single-line string.
+      # Set this in the Render dashboard — NEVER commit the key.
+      - key: FIREBASE_SERVICE_ACCOUNT
+        sync: false
+      # Firebase Web API key (Project settings > General > Web API Key).
+      # Used only to email password-reset links via Identity Toolkit REST.
+      - key: FIREBASE_WEB_API_KEY
+        sync: false

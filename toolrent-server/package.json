@@ -1,0 +1,18 @@
+{
+  "name": "toolrent-server",
+  "version": "1.0.0",
+  "private": true,
+  "description": "ToolRent mini-server: staff account management for shop owners (Firebase Admin SDK behind verified ID tokens).",
+  "main": "src/index.js",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "start": "node src/index.js",
+    "test": "node --test test/*.test.js"
+  },
+  "dependencies": {
+    "express": "^4.21.2",
+    "firebase-admin": "^13.0.2"
+  }
+}
