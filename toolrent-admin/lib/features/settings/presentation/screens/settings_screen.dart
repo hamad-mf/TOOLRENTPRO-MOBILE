@@ -15,7 +15,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
       TextEditingController(text: 'ToolRent Pro');
   final _supportEmailController =
       TextEditingController(text: 'support@toolrent.com');
-  String _defaultPlan = 'Basic';
   bool _maintenanceMode = false;
   bool _isLoading = false;
 
@@ -47,10 +46,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
     return SingleChildScrollView(
       padding: const EdgeInsets.all(16),
       child: Column(
-        // Stretch so every card is full width. With CrossAxisAlignment.start
-        // each card shrink-wraps its widest child, and the Default Settings
-        // card (widest child: the plan SegmentedButton) ended up visibly
-        // narrower than the text-field / switch cards.
+        // Stretch so every card is full width instead of shrink-wrapping
+        // its widest child.
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           // Platform Identity Card
@@ -80,73 +77,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     prefixIcon: Icons.email,
                     keyboardType: TextInputType.emailAddress,
                     enabled: !_isLoading,
-                  ),
-                ],
-              ),
-            ),
-          ),
-          const SizedBox(height: 16),
-
-          // Default Settings Card
-          Card(
-            child: Padding(
-              padding: const EdgeInsets.all(20),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Text(
-                    'Default Settings',
-                    style: theme.textTheme.titleMedium?.copyWith(
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                  const SizedBox(height: 20),
-                  Text(
-                    'Default Plan for New Shops',
-                    style: theme.textTheme.bodyMedium,
-                  ),
-                  const SizedBox(height: 8),
-                  SegmentedButton<String>(
-                    showSelectedIcon: false,
-                    // Fill the card width with equal segments instead of
-                    // shrink-wrapping the labels.
-                    expandedInsets: EdgeInsets.zero,
-                    style: const ButtonStyle(
-                      padding: WidgetStatePropertyAll(
-                        EdgeInsets.symmetric(horizontal: 8),
-                      ),
-                    ),
-                    segments: const [
-                      ButtonSegment(
-                        value: 'Basic',
-                        label: FittedBox(
-                          fit: BoxFit.scaleDown,
-                          child: Text('Basic', softWrap: false),
-                        ),
-                      ),
-                      ButtonSegment(
-                        value: 'Standard',
-                        label: FittedBox(
-                          fit: BoxFit.scaleDown,
-                          child: Text('Standard', softWrap: false),
-                        ),
-                      ),
-                      ButtonSegment(
-                        value: 'Premium',
-                        label: FittedBox(
-                          fit: BoxFit.scaleDown,
-                          child: Text('Premium', softWrap: false),
-                        ),
-                      ),
-                    ],
-                    selected: {_defaultPlan},
-                    onSelectionChanged: _isLoading
-                        ? null
-                        : (Set<String> selected) {
-                            setState(() {
-                              _defaultPlan = selected.first;
-                            });
-                          },
                   ),
                 ],
               ),

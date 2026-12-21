@@ -12,10 +12,7 @@ import 'shop_form_screen.dart';
 enum _ShopFilter {
   all('All'),
   active('Active'),
-  suspended('Suspended'),
-  basic('Basic Plan'),
-  standard('Standard Plan'),
-  premium('Premium Plan');
+  suspended('Suspended');
 
   const _ShopFilter(this.label);
 
@@ -29,12 +26,6 @@ enum _ShopFilter {
         return shop.active;
       case _ShopFilter.suspended:
         return !shop.active;
-      case _ShopFilter.basic:
-        return shop.plan == ShopPlan.basic;
-      case _ShopFilter.standard:
-        return shop.plan == ShopPlan.standard;
-      case _ShopFilter.premium:
-        return shop.plan == ShopPlan.premium;
     }
   }
 }

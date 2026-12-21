@@ -1,21 +1,3 @@
-/// Subscription plans a shop can be on (see SUPER_ADMIN_APP_PLAN.md).
-enum ShopPlan {
-  basic('Basic'),
-  standard('Standard'),
-  premium('Premium');
-
-  const ShopPlan(this.label);
-
-  final String label;
-
-  static ShopPlan fromLabel(String? value) {
-    return ShopPlan.values.firstWhere(
-      (plan) => plan.label == value,
-      orElse: () => ShopPlan.basic,
-    );
-  }
-}
-
 /// Optional feature modules that can be enabled per shop.
 enum ShopFeature {
   categories('Categories'),
@@ -47,7 +29,6 @@ class Shop {
   final String name;
   final String slug;
   final String systemName;
-  final ShopPlan plan;
   final int maxUsers;
   final int maxTools;
   final bool active;
@@ -62,7 +43,6 @@ class Shop {
     required this.name,
     required this.slug,
     required this.systemName,
-    required this.plan,
     required this.maxUsers,
     required this.maxTools,
     required this.active,
@@ -77,7 +57,6 @@ class Shop {
     String? name,
     String? slug,
     String? systemName,
-    ShopPlan? plan,
     int? maxUsers,
     int? maxTools,
     bool? active,
@@ -91,7 +70,6 @@ class Shop {
       name: name ?? this.name,
       slug: slug ?? this.slug,
       systemName: systemName ?? this.systemName,
-      plan: plan ?? this.plan,
       maxUsers: maxUsers ?? this.maxUsers,
       maxTools: maxTools ?? this.maxTools,
       active: active ?? this.active,
@@ -108,7 +86,6 @@ class Shop {
       'name': name,
       'slug': slug,
       'systemName': systemName,
-      'plan': plan.label,
       'maxUsers': maxUsers,
       'maxTools': maxTools,
       'active': active,
@@ -127,7 +104,6 @@ class Shop {
       name: map['name'] as String? ?? '',
       slug: map['slug'] as String? ?? '',
       systemName: map['systemName'] as String? ?? '',
-      plan: ShopPlan.fromLabel(map['plan'] as String?),
       maxUsers: (map['maxUsers'] as num?)?.toInt() ?? 1,
       maxTools: (map['maxTools'] as num?)?.toInt() ?? 1,
       active: map['active'] as bool? ?? true,

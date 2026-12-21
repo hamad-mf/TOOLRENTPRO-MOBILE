@@ -9,11 +9,10 @@ import 'package:toolrent_admin/shared/widgets/buttons/primary_button.dart';
 import 'package:toolrent_admin/shared/widgets/buttons/secondary_button.dart';
 
 /// Regression tests for the overflows seen on a phone-width emulator:
-/// dashboard metric cards bottom-overflowed, the half-width
-/// "Save Changes" button right-overflowed, and the plan
-/// SegmentedButton wrapped "Standard" onto two lines. Also covers the
-/// Default Settings card shrink-wrapping narrower than its sibling
-/// cards on the Settings screen.
+/// dashboard metric cards bottom-overflowed and the half-width
+/// "Save Changes" button right-overflowed. Also covers Settings cards
+/// shrink-wrapping narrower than their siblings, and guards that no
+/// subscription-tier UI remains in Settings or the shop form.
 void main() {
   Future<void> pumpAt(
     WidgetTester tester,
@@ -49,16 +48,22 @@ void main() {
       expect(find.text('Total Shops'), findsOneWidget);
       expect(find.text('24'), findsOneWidget);
       expect(find.text('Super Admins'), findsOneWidget);
+      // Shop Status donut replaces the old tier chart.
+      expect(find.text('Shop Status'), findsOneWidget);
+      expect(find.text('Active (21)'), findsOneWidget);
+      expect(find.text('Suspended (3)'), findsOneWidget);
     });
 
-    testWidgets('settings plan segmented button fits at $size', (tester) async {
+    testWidgets('settings has no tier selector and fits at $size', (
+      tester,
+    ) async {
       await pumpAt(tester, const SettingsScreen(), size: size);
-      // Select "Standard" — the segment that used to wrap.
-      await tester.tap(find.text('Standard'));
-      await tester.pump();
       expect(tester.takeException(), isNull);
-      // One line: label height stays a single text line.
-      expect(tester.getSize(find.text('Standard')).height, lessThan(30));
+      expect(find.text('Platform Identity'), findsOneWidget);
+      expect(find.text('System Status'), findsOneWidget);
+      for (final label in ['Basic', 'Standard', 'Premium']) {
+        expect(find.text(label), findsNothing);
+      }
     });
 
     testWidgets('settings cards are all the same full width at $size', (
@@ -66,26 +71,18 @@ void main() {
     ) async {
       await pumpAt(tester, const SettingsScreen(), size: size);
       expect(tester.takeException(), isNull);
-      // Platform Identity, Default Settings, System Status.
+      // Platform Identity and System Status.
       final cards = find.byType(Card);
-      expect(cards, findsNWidgets(3));
+      expect(cards, findsNWidgets(2));
       final widths = [
-        for (var i = 0; i < 3; i++) tester.getSize(cards.at(i)).width,
+        for (var i = 0; i < 2; i++) tester.getSize(cards.at(i)).width,
       ];
-      // The Default Settings card used to hug the SegmentedButton and
-      // render narrower than the cards above and below it.
       expect(widths[1], widths[0]);
-      expect(widths[2], widths[0]);
       // Full available width (screen minus the 16px page padding).
       expect(widths[0], size.width - 32);
-      // The plan selector fills the card's inner width (card margin
-      // 4+4 and card padding 20+20) instead of shrink-wrapping.
-      final segmented = find.byType(SegmentedButton<String>);
-      expect(segmented, findsOneWidget);
-      expect(tester.getSize(segmented).width, widths[1] - 48);
     });
 
-    testWidgets('shop form plan selector + buttons fit at $size', (
+    testWidgets('shop form limits, features + buttons fit at $size', (
       tester,
     ) async {
       await pumpAt(
@@ -94,7 +91,9 @@ void main() {
         size: size,
       );
       expect(tester.takeException(), isNull);
-      expect(tester.getSize(find.text('Standard')).height, lessThan(30));
+      for (final label in ['Basic', 'Standard', 'Premium']) {
+        expect(find.text(label), findsNothing);
+      }
       // Scroll the Cancel / Create Shop row into view.
       await tester.drag(find.byType(ListView), const Offset(0, -800));
       await tester.pump();
@@ -129,11 +128,12 @@ void main() {
       size: const Size(360, 800),
       textScale: 1.3,
     );
-    await tester.tap(find.text('Standard'));
-    await tester.pump();
     expect(tester.takeException(), isNull);
-    expect(tester.getSize(find.text('Standard')).height, lessThan(40));
+    for (final label in ['Basic', 'Standard', 'Premium']) {
+      expect(find.text(label), findsNothing);
+    }
     final cards = find.byType(Card);
+    expect(cards, findsNWidgets(2));
     expect(
       tester.getSize(cards.at(1)).width,
       tester.getSize(cards.at(0)).width,

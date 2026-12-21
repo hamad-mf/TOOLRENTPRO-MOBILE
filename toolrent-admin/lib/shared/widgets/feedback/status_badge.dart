@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-/// Small pill badge used for status / plan / role labels.
+/// Small pill badge used for status / role labels.
 class StatusBadge extends StatelessWidget {
   final String label;
   final Color color;

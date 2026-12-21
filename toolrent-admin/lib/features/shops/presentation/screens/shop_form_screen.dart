@@ -25,7 +25,6 @@ class _ShopFormScreenState extends ConsumerState<ShopFormScreen> {
   late final TextEditingController _maxUsersController;
   late final TextEditingController _maxToolsController;
 
-  late ShopPlan _plan;
   late bool _active;
   late Set<ShopFeature> _features;
   bool _slugEdited = false;
@@ -44,7 +43,6 @@ class _ShopFormScreenState extends ConsumerState<ShopFormScreen> {
     _maxToolsController = TextEditingController(
       text: '${shop?.maxTools ?? 100}',
     );
-    _plan = shop?.plan ?? ShopPlan.standard;
     _active = shop?.active ?? true;
     _features = Set.of(
       shop?.features ??
@@ -89,7 +87,6 @@ class _ShopFormScreenState extends ConsumerState<ShopFormScreen> {
       systemName: _systemNameController.text.trim().isEmpty
           ? name
           : _systemNameController.text.trim(),
-      plan: _plan,
       maxUsers: int.parse(_maxUsersController.text.trim()),
       maxTools: int.parse(_maxToolsController.text.trim()),
       active: _active,
@@ -181,35 +178,8 @@ class _ShopFormScreenState extends ConsumerState<ShopFormScreen> {
               prefixIcon: Icons.badge_outlined,
             ),
             const SizedBox(height: 24),
-            Text('Plan & Limits', style: theme.textTheme.titleMedium),
+            Text('Limits', style: theme.textTheme.titleMedium),
             const SizedBox(height: 12),
-            SegmentedButton<ShopPlan>(
-              showSelectedIcon: false,
-              // Fill the form width with equal segments instead of
-              // shrink-wrapping the labels.
-              expandedInsets: EdgeInsets.zero,
-              style: const ButtonStyle(
-                padding: WidgetStatePropertyAll(
-                  EdgeInsets.symmetric(horizontal: 8),
-                ),
-              ),
-              segments: ShopPlan.values
-                  .map(
-                    (plan) => ButtonSegment(
-                      value: plan,
-                      label: FittedBox(
-                        fit: BoxFit.scaleDown,
-                        child: Text(plan.label, softWrap: false),
-                      ),
-                    ),
-                  )
-                  .toList(),
-              selected: {_plan},
-              onSelectionChanged: (selection) {
-                setState(() => _plan = selection.first);
-              },
-            ),
-            const SizedBox(height: 16),
             Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
