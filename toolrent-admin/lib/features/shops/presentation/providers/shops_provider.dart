@@ -10,12 +10,19 @@ final shopsRepositoryProvider = Provider<ShopsRepository>(
 /// Holds the shop list and applies in-memory CRUD on top of the
 /// repository. Swap [shopsRepositoryProvider] for a Firestore
 /// implementation later and this notifier stays as-is.
-class ShopsNotifier extends StateNotifier<List<Shop>> {
-  ShopsNotifier(this._repository) : super(const []) {
+class ShopsNotifier extends Notifier<List<Shop>> {
+  @override
+  List<Shop> build() {
+    // Rebuild (and reload) if the repository implementation changes,
+    // e.g. when the mock is swapped for Firestore.
+    ref.watch(shopsRepositoryProvider);
+    // load() assigns state only after its await, so this does not
+    // set state during build.
     load();
+    return const [];
   }
 
-  final ShopsRepository _repository;
+  ShopsRepository get _repository => ref.read(shopsRepositoryProvider);
 
   Future<void> load() async {
     state = await _repository.fetchShops();
@@ -60,6 +67,6 @@ class ShopsNotifier extends StateNotifier<List<Shop>> {
   }
 }
 
-final shopsProvider = StateNotifierProvider<ShopsNotifier, List<Shop>>(
-  (ref) => ShopsNotifier(ref.watch(shopsRepositoryProvider)),
+final shopsProvider = NotifierProvider<ShopsNotifier, List<Shop>>(
+  ShopsNotifier.new,
 );

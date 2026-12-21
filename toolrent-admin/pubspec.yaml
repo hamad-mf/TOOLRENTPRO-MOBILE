@@ -18,8 +18,10 @@ dependencies:
     sdk: flutter
 
   # State Management
-  # Capped below 3.4.0: StateNotifierProvider moved to
-  # package:flutter_riverpod/legacy.dart in 3.4.0; migrate separately.
+  # Capped below 3.4.0: flutter_riverpod 3.4.0+ requires Dart 3.12,
+  # while this project targets Dart 3.11 (Flutter 3.41). 3.3.2 is the
+  # latest release compatible with that toolchain. Providers use the
+  # modern Notifier API (StateNotifier is legacy-only in Riverpod 3.x).
   flutter_riverpod: '>=3.3.2 <3.4.0'
 
   # UI & Theme

@@ -410,7 +410,7 @@ class _DashboardScreenState extends State<DashboardScreen>
                         ),
                         const SizedBox(height: 4),
                         Text(
-                          '${_totalShops} shops currently active',
+                          '$_totalShops shops currently active',
                           style: theme.textTheme.bodySmall?.copyWith(
                             color:
                                 theme.colorScheme.onSurface.withValues(alpha: 0.7),
