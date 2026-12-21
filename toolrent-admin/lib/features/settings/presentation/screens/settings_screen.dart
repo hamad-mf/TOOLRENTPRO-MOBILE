@@ -47,7 +47,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
     return SingleChildScrollView(
       padding: const EdgeInsets.all(16),
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        // Stretch so every card is full width. With CrossAxisAlignment.start
+        // each card shrink-wraps its widest child, and the Default Settings
+        // card (widest child: the plan SegmentedButton) ended up visibly
+        // narrower than the text-field / switch cards.
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           // Platform Identity Card
           Card(
@@ -88,7 +92,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
             child: Padding(
               padding: const EdgeInsets.all(20),
               child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   Text(
                     'Default Settings',
@@ -104,6 +108,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   const SizedBox(height: 8),
                   SegmentedButton<String>(
                     showSelectedIcon: false,
+                    // Fill the card width with equal segments instead of
+                    // shrink-wrapping the labels.
+                    expandedInsets: EdgeInsets.zero,
                     style: const ButtonStyle(
                       padding: WidgetStatePropertyAll(
                         EdgeInsets.symmetric(horizontal: 8),
