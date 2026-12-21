@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:toolrent_admin/shared/providers/theme_provider.dart';
+import '../../../auth/presentation/providers/auth_provider.dart';
 import 'dashboard_screen.dart';
 import '../../../shops/presentation/screens/shops_screen.dart';
 import '../../../users/presentation/screens/users_screen.dart';
@@ -45,18 +46,22 @@ class _MainShellState extends ConsumerState<MainShell> {
           PopupMenuButton<String>(
             icon: CircleAvatar(
               backgroundColor: theme.colorScheme.primary,
-              child: const Icon(
-                Icons.person,
-                color: Colors.white,
-              ),
+              child: const Icon(Icons.person, color: Colors.white),
             ),
             offset: const Offset(0, 50),
             itemBuilder: (context) => [
-              const PopupMenuItem(
+              PopupMenuItem(
                 value: 'profile',
+                enabled: false,
                 child: ListTile(
-                  leading: Icon(Icons.person_outline),
-                  title: Text('Profile'),
+                  leading: const Icon(Icons.person_outline),
+                  title: Text(
+                    ref.watch(currentProfileProvider).value?.displayName ??
+                        'Super Admin',
+                  ),
+                  subtitle: Text(
+                    ref.watch(authStateProvider).value?.email ?? '',
+                  ),
                   contentPadding: EdgeInsets.zero,
                 ),
               ),
@@ -155,10 +160,10 @@ class _MainShellState extends ConsumerState<MainShell> {
             child: const Text('Cancel'),
           ),
           ElevatedButton(
-            onPressed: () {
+            onPressed: () async {
               Navigator.pop(context);
-              // TODO: Implement actual logout
-              Navigator.pushReplacementNamed(context, '/login');
+              // AuthGate swaps back to the login screen automatically.
+              await ref.read(authRepositoryProvider).signOut();
             },
             child: const Text('Sign Out'),
           ),

@@ -1,1 +1,24 @@
-{"flutter":{"platforms":{"android":{"default":{"projectId":"toolrent-pro","appId":"1:929688557539:android:b93c2136d3d4c5873772d6","fileOutput":"android/app/google-services.json"}},"dart":{"lib/firebase_options.dart":{"projectId":"toolrent-pro","configurations":{"android":"1:929688557539:android:b93c2136d3d4c5873772d6"}}}}}}
+{
+  "flutter": {
+    "platforms": {
+      "android": {
+        "default": {
+          "projectId": "toolrent-pro",
+          "appId": "1:929688557539:android:b93c2136d3d4c5873772d6",
+          "fileOutput": "android/app/google-services.json"
+        }
+      },
+      "dart": {
+        "lib/firebase_options.dart": {
+          "projectId": "toolrent-pro",
+          "configurations": {
+            "android": "1:929688557539:android:b93c2136d3d4c5873772d6"
+          }
+        }
+      }
+    }
+  },
+  "firestore": {
+    "rules": "firestore.rules"
+  }
+}

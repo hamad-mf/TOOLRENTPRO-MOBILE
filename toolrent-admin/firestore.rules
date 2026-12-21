@@ -1,0 +1,105 @@
+rules_version = '2';
+
+// ToolRent Pro Firestore rules.
+//
+// Model:
+// - users/{uid}: role (super-admin / shop-admin / manager /
+//   counter-staff / floor-staff), shopId (null for super admin),
+//   active flag. This document is the source of truth for access;
+//   custom claims mirror role/shopId for the Shop app.
+// - shops/{shopId}: per-shop limits + feature switches, active flag.
+//   Shop data lives in subcollections (tools, customers, rentals…).
+// - settings/platform: platform identity + maintenance flag.
+//
+// Super admins (active, role == 'super-admin') have full access.
+// Shop users can only touch their own shop's data, only while both
+// their account and their shop are active, and can never change
+// their own role, shopId, active flag, or the shop's limits/features
+// (shop documents are super-admin write-only).
+//
+// Note: maxUsers cannot be counted in rules; it is enforced by the
+// admin app UI + repository guards. Default is deny.
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function profile() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
+    }
+
+    function hasProfile() {
+      return signedIn()
+        && exists(/databases/$(database)/documents/users/$(request.auth.uid));
+    }
+
+    function isActiveUser() {
+      return hasProfile() && profile().active == true;
+    }
+
+    function isSuperAdmin() {
+      return isActiveUser() && profile().role == 'super-admin';
+    }
+
+    function myShopId() {
+      return profile().shopId;
+    }
+
+    function shopIsActive(shopId) {
+      return exists(/databases/$(database)/documents/shops/$(shopId))
+        && get(/databases/$(database)/documents/shops/$(shopId)).data.active == true;
+    }
+
+    // Active shop user belonging to this shop, shop itself active.
+    function isShopMember(shopId) {
+      return isActiveUser()
+        && myShopId() == shopId
+        && shopIsActive(shopId);
+    }
+
+    match /shops/{shopId} {
+      // Shop members may read their own shop (limits/features);
+      // only super admins create/edit/suspend/delete shops.
+      allow read: if isSuperAdmin() || isShopMember(shopId);
+      allow write: if isSuperAdmin();
+
+      // Shop data: tools, customers, rentals, … isolated per shop.
+      match /{document=**} {
+        allow read, write: if isSuperAdmin() || isShopMember(shopId);
+      }
+    }
+
+    match /users/{uid} {
+      // Own profile is always readable (the apps need it to explain
+      // deactivation / access-denied), even when inactive.
+      allow read: if isSuperAdmin()
+        || (signedIn() && request.auth.uid == uid);
+      // Only super admins create/delete users. In the admin app this
+      // happens together with the Auth account via the Admin API.
+      allow create, delete: if isSuperAdmin();
+      // Super admins edit anyone. A user may edit only harmless
+      // fields of their own profile — never role, shopId, active,
+      // or email.
+      allow update: if isSuperAdmin()
+        || (isActiveUser()
+            && request.auth.uid == uid
+            && request.resource.data.diff(resource.data).affectedKeys()
+                 .hasOnly(['displayName', 'lastLogin',
+                           'processedRentalsCount', 'updatedAt']));
+    }
+
+    match /settings/{docId} {
+      // Active users read platform settings (maintenance warning);
+      // only super admins change them.
+      allow read: if isSuperAdmin() || isActiveUser();
+      allow write: if isSuperAdmin();
+    }
+
+    // Everything else: denied.
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

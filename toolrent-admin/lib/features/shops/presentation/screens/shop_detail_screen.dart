@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../../../shared/widgets/feedback/error_snackbar.dart';
 
 import '../../../../core/theme/app_colors.dart';
 import '../../../../shared/widgets/feedback/empty_state.dart';
@@ -48,7 +49,13 @@ class ShopDetailScreen extends ConsumerWidget {
       destructive: shop.active,
     );
     if (!confirmed || !context.mounted) return;
-    await ref.read(shopsProvider.notifier).setActive(shop.id, !shop.active);
+    try {
+      await ref.read(shopsProvider.notifier).setActive(shop.id, !shop.active);
+    } catch (e) {
+      if (!context.mounted) return;
+      showErrorSnackBar(context, e);
+      return;
+    }
     if (!context.mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
@@ -68,10 +75,17 @@ class ShopDetailScreen extends ConsumerWidget {
       destructive: true,
     );
     if (!confirmed || !context.mounted) return;
-    await ref.read(shopsProvider.notifier).deleteShop(shop.id);
+    try {
+      await ref.read(shopsProvider.notifier).deleteShop(shop.id);
+    } catch (e) {
+      if (!context.mounted) return;
+      showErrorSnackBar(context, e);
+      return;
+    }
     if (!context.mounted) return;
-    ScaffoldMessenger.of(context)
-        .showSnackBar(const SnackBar(content: Text('Shop deleted')));
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(const SnackBar(content: Text('Shop deleted')));
     Navigator.pop(context);
   }
 

@@ -22,8 +22,8 @@ enum ShopFeature {
 
 /// A rental shop on the platform.
 ///
-/// Mirrors the planned `shops/{shopId}` Firestore document so the mock
-/// data layer can later be swapped for Firestore without UI changes.
+/// Mirrors the `shops/{shopId}` Firestore document so the
+/// data layer and UI share one shape.
 class Shop {
   final String id;
   final String name;

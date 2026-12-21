@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../../../shared/widgets/feedback/error_snackbar.dart';
 
 import '../../../../core/theme/app_colors.dart';
 import '../../../../shared/widgets/feedback/empty_state.dart';
@@ -61,7 +62,13 @@ class UserDetailScreen extends ConsumerWidget {
       destructive: user.active,
     );
     if (!confirmed || !context.mounted) return;
-    await ref.read(usersProvider.notifier).setActive(user.id, !user.active);
+    try {
+      await ref.read(usersProvider.notifier).setActive(user.id, !user.active);
+    } catch (e) {
+      if (!context.mounted) return;
+      showErrorSnackBar(context, e);
+      return;
+    }
     if (!context.mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
@@ -95,10 +102,17 @@ class UserDetailScreen extends ConsumerWidget {
       destructive: true,
     );
     if (!confirmed || !context.mounted) return;
-    await ref.read(usersProvider.notifier).deleteUser(user.id);
+    try {
+      await ref.read(usersProvider.notifier).deleteUser(user.id);
+    } catch (e) {
+      if (!context.mounted) return;
+      showErrorSnackBar(context, e);
+      return;
+    }
     if (!context.mounted) return;
-    ScaffoldMessenger.of(context)
-        .showSnackBar(const SnackBar(content: Text('User deleted')));
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(const SnackBar(content: Text('User deleted')));
     Navigator.pop(context);
   }
 

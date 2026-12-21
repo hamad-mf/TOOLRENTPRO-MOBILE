@@ -43,3 +43,9 @@ app.*.map.json
 /android/app/debug
 /android/app/profile
 /android/app/release
+
+# Service-account keys — NEVER commit. The admin app imports the key
+# into device secure storage; it must not live in the repo or APK.
+*firebase-adminsdk*.json
+*service-account*.json
+*-service-account*.json

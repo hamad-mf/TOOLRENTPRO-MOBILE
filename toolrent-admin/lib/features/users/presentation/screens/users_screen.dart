@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../../../shared/widgets/feedback/error_snackbar.dart';
 
 import '../../../../shared/widgets/feedback/empty_state.dart';
 import '../../../../shared/widgets/feedback/status_badge.dart';
@@ -47,7 +48,7 @@ enum _UserFilter {
 }
 
 /// Users management screen: search, filter by role/status, inspect,
-/// create, edit, activate/deactivate and delete users (mock data).
+/// create, edit, activate/deactivate and delete users.
 class UsersScreen extends ConsumerStatefulWidget {
   const UsersScreen({super.key});
 
@@ -116,7 +117,13 @@ class _UsersScreenState extends ConsumerState<UsersScreen> {
       destructive: user.active,
     );
     if (!confirmed || !mounted) return;
-    await ref.read(usersProvider.notifier).setActive(user.id, !user.active);
+    try {
+      await ref.read(usersProvider.notifier).setActive(user.id, !user.active);
+    } catch (e) {
+      if (!mounted) return;
+      showErrorSnackBar(context, e);
+      return;
+    }
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
@@ -137,10 +144,17 @@ class _UsersScreenState extends ConsumerState<UsersScreen> {
       destructive: true,
     );
     if (!confirmed || !mounted) return;
-    await ref.read(usersProvider.notifier).deleteUser(user.id);
+    try {
+      await ref.read(usersProvider.notifier).deleteUser(user.id);
+    } catch (e) {
+      if (!mounted) return;
+      showErrorSnackBar(context, e);
+      return;
+    }
     if (!mounted) return;
-    ScaffoldMessenger.of(context)
-        .showSnackBar(const SnackBar(content: Text('User deleted')));
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(const SnackBar(content: Text('User deleted')));
   }
 
   void _clearFilters() {

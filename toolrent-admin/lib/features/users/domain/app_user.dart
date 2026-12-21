@@ -8,7 +8,7 @@ enum UserRole {
 
   const UserRole(this.value, this.label);
 
-  /// Value stored in the planned `users/{uid}` Firestore document.
+  /// Value stored in the `users/{uid}` Firestore document.
   final String value;
   final String label;
 
@@ -22,8 +22,8 @@ enum UserRole {
   }
 }
 
-/// A platform user. Mirrors the planned `users/{uid}` Firestore document
-/// so the mock data layer can later be swapped for Firestore/Auth.
+/// A platform user. Mirrors the `users/{uid}` Firestore document
+/// so the data layer and UI share one shape.
 class AppUser {
   final String id;
   final String displayName;

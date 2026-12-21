@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../../../shared/widgets/feedback/error_snackbar.dart';
 
 import '../../../../shared/widgets/buttons/primary_button.dart';
 import '../../../../shared/widgets/buttons/secondary_button.dart';
@@ -98,10 +99,17 @@ class _ShopFormScreenState extends ConsumerState<ShopFormScreen> {
     );
 
     final notifier = ref.read(shopsProvider.notifier);
-    if (_isEditing) {
-      await notifier.updateShop(shop);
-    } else {
-      await notifier.addShop(shop);
+    try {
+      if (_isEditing) {
+        await notifier.updateShop(shop);
+      } else {
+        await notifier.addShop(shop);
+      }
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _saving = false);
+      showErrorSnackBar(context, e);
+      return;
     }
 
     if (!mounted) return;
