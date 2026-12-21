@@ -11,7 +11,9 @@ import 'package:toolrent_admin/shared/widgets/buttons/secondary_button.dart';
 /// Regression tests for the overflows seen on a phone-width emulator:
 /// dashboard metric cards bottom-overflowed, the half-width
 /// "Save Changes" button right-overflowed, and the plan
-/// SegmentedButton wrapped "Standard" onto two lines.
+/// SegmentedButton wrapped "Standard" onto two lines. Also covers the
+/// Default Settings card shrink-wrapping narrower than its sibling
+/// cards on the Settings screen.
 void main() {
   Future<void> pumpAt(
     WidgetTester tester,
@@ -59,6 +61,30 @@ void main() {
       expect(tester.getSize(find.text('Standard')).height, lessThan(30));
     });
 
+    testWidgets('settings cards are all the same full width at $size', (
+      tester,
+    ) async {
+      await pumpAt(tester, const SettingsScreen(), size: size);
+      expect(tester.takeException(), isNull);
+      // Platform Identity, Default Settings, System Status.
+      final cards = find.byType(Card);
+      expect(cards, findsNWidgets(3));
+      final widths = [
+        for (var i = 0; i < 3; i++) tester.getSize(cards.at(i)).width,
+      ];
+      // The Default Settings card used to hug the SegmentedButton and
+      // render narrower than the cards above and below it.
+      expect(widths[1], widths[0]);
+      expect(widths[2], widths[0]);
+      // Full available width (screen minus the 16px page padding).
+      expect(widths[0], size.width - 32);
+      // The plan selector fills the card's inner width (card margin
+      // 4+4 and card padding 20+20) instead of shrink-wrapping.
+      final segmented = find.byType(SegmentedButton<String>);
+      expect(segmented, findsOneWidget);
+      expect(tester.getSize(segmented).width, widths[1] - 48);
+    });
+
     testWidgets('shop form plan selector + buttons fit at $size', (
       tester,
     ) async {
@@ -94,6 +120,24 @@ void main() {
       textScale: 1.3,
     );
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('settings fits at 360 wide with 1.3x text', (tester) async {
+    await pumpAt(
+      tester,
+      const SettingsScreen(),
+      size: const Size(360, 800),
+      textScale: 1.3,
+    );
+    await tester.tap(find.text('Standard'));
+    await tester.pump();
+    expect(tester.takeException(), isNull);
+    expect(tester.getSize(find.text('Standard')).height, lessThan(40));
+    final cards = find.byType(Card);
+    expect(
+      tester.getSize(cards.at(1)).width,
+      tester.getSize(cards.at(0)).width,
+    );
   });
 
   for (final label in ['Save Changes', 'Create Shop', 'Add User']) {

@@ -185,6 +185,9 @@ class _ShopFormScreenState extends ConsumerState<ShopFormScreen> {
             const SizedBox(height: 12),
             SegmentedButton<ShopPlan>(
               showSelectedIcon: false,
+              // Fill the form width with equal segments instead of
+              // shrink-wrapping the labels.
+              expandedInsets: EdgeInsets.zero,
               style: const ButtonStyle(
                 padding: WidgetStatePropertyAll(
                   EdgeInsets.symmetric(horizontal: 8),

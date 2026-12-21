@@ -58,7 +58,9 @@ class _DashboardScreenState extends State<DashboardScreen>
         child: FadeTransition(
           opacity: _fadeAnimation,
           child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+            // Stretch so the chart/status cards are always full width,
+            // not shrink-wrapped to their widest child.
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               // Summary Metrics Grid
               _buildMetricsGrid(),
