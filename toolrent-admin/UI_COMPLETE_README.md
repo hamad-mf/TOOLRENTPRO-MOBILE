@@ -85,7 +85,7 @@ The complete user interface for the Super Admin app has been built with smooth a
 **Features:**
 - 📊 4 animated metric cards (scale animation)
 - 📈 Line chart showing shop growth (6 months)
-- 🥧 Pie chart for plan distribution
+- 🥧 Pie chart for shop status (active vs suspended)
 - ✅ System status indicator
 - 🔄 Pull-to-refresh functionality
 - 🎭 Smooth fade-in animation on load
@@ -102,10 +102,9 @@ The complete user interface for the Super Admin app has been built with smooth a
   - Smooth curved line with area fill
   - Month labels (Jul-Dec)
   
-- **Plan Distribution**: Pie chart
-  - Basic: 10 shops (41.7%)
-  - Standard: 8 shops (33.3%)
-  - Premium: 6 shops (25.0%)
+- **Shop Status**: Pie chart
+  - Active: 21 shops (87.5%)
+  - Suspended: 3 shops (12.5%)
   - Color-coded legend
 
 **Demo Data:**
@@ -129,7 +128,6 @@ All screens use realistic demo data for immediate visual feedback.
 **Features:**
 - ✏️ Platform name field (ToolRent Pro)
 - 📧 Support email field
-- 🎯 Default plan selector (segmented button)
 - 🔧 Maintenance mode toggle
 - 💾 Save button with loading state
 - 📱 Fully functional form
@@ -137,7 +135,6 @@ All screens use realistic demo data for immediate visual feedback.
 **Current Settings:**
 - Platform Name: "ToolRent Pro"
 - Support Email: "support@toolrent.com"
-- Default Plan: Basic/Standard/Premium
 - Maintenance Mode: On/Off
 
 ---
@@ -242,7 +239,7 @@ Password: Any 8+ characters (e.g., password123)
 #### Dashboard
 1. ✅ See 4 animated metric cards
 2. ✅ View line chart (shop growth)
-3. ✅ View pie chart (plan distribution)
+3. ✅ View pie chart (shop status)
 4. ✅ Pull down to refresh
 5. ✅ Click theme toggle (top-right)
 
@@ -254,9 +251,8 @@ Password: Any 8+ characters (e.g., password123)
 
 #### Settings
 1. ✅ Edit platform name
-2. ✅ Change default plan
-3. ✅ Toggle maintenance mode
-4. ✅ Click "Save Changes"
+2. ✅ Toggle maintenance mode
+3. ✅ Click "Save Changes"
 
 ---
 
@@ -376,14 +372,13 @@ The UI is **100% complete and functional** with demo data. Next steps:
 ### Dashboard
 - 4 metric cards in 2x2 grid
 - Line chart showing shop growth
-- Pie chart for plan distribution
+- Pie chart for shop status
 - System status card (green)
 - Pull-to-refresh
 
 ### Settings
 - Platform name input
 - Support email input
-- Plan selector (segmented button)
 - Maintenance mode toggle
 - Save button
 

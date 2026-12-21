@@ -4,13 +4,13 @@ The Shops and Users tabs are no longer placeholders.
 
 ## Shops
 - List with search (name/slug) and filter chips: All, Active,
-  Suspended, Basic / Standard / Premium plan.
+  Suspended.
 - Create/edit form: name, slug (auto-generated from the name,
   validated for format and uniqueness), optional system name,
-  plan selector, max users / max tools, feature switches
+  max users / max tools limits, feature switches
   (Categories, Tools Inventory, Customers, Rentals & Returns,
   Reports, PDF Invoicing, QR Codes), active/suspended status.
-- Detail screen: status/plan badges, usage bars (users, tools),
+- Detail screen: status badge, usage bars (users, tools),
   details, enabled features.
 - Actions: inspect, edit, suspend/activate, delete — with
   confirmation dialogs.

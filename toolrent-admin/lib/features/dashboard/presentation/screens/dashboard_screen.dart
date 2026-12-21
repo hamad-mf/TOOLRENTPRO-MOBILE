@@ -20,11 +20,6 @@ class _DashboardScreenState extends State<DashboardScreen>
   final int _totalShops = 24;
   final int _activeShops = 21;
   final int _totalUsers = 156;
-  final Map<String, int> _planDistribution = {
-    'Basic': 10,
-    'Standard': 8,
-    'Premium': 6,
-  };
 
   @override
   void initState() {
@@ -70,8 +65,8 @@ class _DashboardScreenState extends State<DashboardScreen>
               _buildShopGrowthChart(),
               const SizedBox(height: 24),
 
-              // Plan Distribution Chart
-              _buildPlanDistributionChart(),
+              // Shop Status Chart
+              _buildShopStatusChart(),
               const SizedBox(height: 24),
 
               // System Status
@@ -284,10 +279,13 @@ class _DashboardScreenState extends State<DashboardScreen>
     );
   }
 
-  Widget _buildPlanDistributionChart() {
+  Widget _buildShopStatusChart() {
     final theme = Theme.of(context);
-    final total =
-        _planDistribution.values.reduce((sum, value) => sum + value);
+    final suspendedShops = _totalShops - _activeShops;
+    final statusCounts = <String, int>{
+      'Active': _activeShops,
+      'Suspended': suspendedShops,
+    };
 
     return Card(
       child: Padding(
@@ -296,7 +294,7 @@ class _DashboardScreenState extends State<DashboardScreen>
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              'Plan Distribution',
+              'Shop Status',
               style: theme.textTheme.titleMedium?.copyWith(
                 fontWeight: FontWeight.bold,
               ),
@@ -305,16 +303,21 @@ class _DashboardScreenState extends State<DashboardScreen>
             Row(
               children: [
                 Expanded(
-                  child: SizedBox(
-                    height: 200,
-                    child: PieChart(
+                  // Scale the fixed-size donut down instead of letting it
+                  // overflow when the legend takes more room (large text).
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: SizedBox(
+                      width: 200,
+                      height: 200,
+                      child: PieChart(
                       PieChartData(
                         sectionsSpace: 2,
                         centerSpaceRadius: 50,
-                        sections: _planDistribution.entries.map((entry) {
-                          final color = _getPlanColor(entry.key);
+                        sections: statusCounts.entries.map((entry) {
+                          final color = _getStatusColor(entry.key);
                           final percentage =
-                              (entry.value / total * 100).toStringAsFixed(1);
+                              (entry.value / _totalShops * 100).toStringAsFixed(1);
 
                           return PieChartSectionData(
                             value: entry.value.toDouble(),
@@ -328,14 +331,15 @@ class _DashboardScreenState extends State<DashboardScreen>
                             ),
                           );
                         }).toList(),
+                        ),
                       ),
                     ),
                   ),
                 ),
-                const SizedBox(width: 24),
+                const SizedBox(width: 16),
                 Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
-                  children: _planDistribution.entries.map((entry) {
+                  children: statusCounts.entries.map((entry) {
                     return Padding(
                       padding: const EdgeInsets.only(bottom: 12),
                       child: Row(
@@ -344,7 +348,7 @@ class _DashboardScreenState extends State<DashboardScreen>
                             width: 16,
                             height: 16,
                             decoration: BoxDecoration(
-                              color: _getPlanColor(entry.key),
+                              color: _getStatusColor(entry.key),
                               borderRadius: BorderRadius.circular(4),
                             ),
                           ),
@@ -427,14 +431,12 @@ class _DashboardScreenState extends State<DashboardScreen>
     );
   }
 
-  Color _getPlanColor(String plan) {
-    switch (plan) {
-      case 'Basic':
-        return Colors.blue;
-      case 'Standard':
-        return Colors.purple;
-      case 'Premium':
-        return Colors.orange;
+  Color _getStatusColor(String status) {
+    switch (status) {
+      case 'Active':
+        return AppColors.success;
+      case 'Suspended':
+        return AppColors.error;
       default:
         return Colors.grey;
     }

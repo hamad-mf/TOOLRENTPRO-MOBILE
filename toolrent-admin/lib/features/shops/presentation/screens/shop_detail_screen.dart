@@ -273,10 +273,6 @@ class ShopDetailScreen extends ConsumerWidget {
                             ? Icons.check_circle
                             : Icons.block,
                       ),
-                      StatusBadge(
-                        label: '${currentShop.plan.label} Plan',
-                        color: theme.colorScheme.primary,
-                      ),
                     ],
                   ),
                 ],

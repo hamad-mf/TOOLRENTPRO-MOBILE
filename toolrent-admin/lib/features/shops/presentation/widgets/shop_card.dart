@@ -82,10 +82,6 @@ class ShopCard extends StatelessWidget {
                                   ? Icons.check_circle
                                   : Icons.block,
                             ),
-                            StatusBadge(
-                              label: '${shop.plan.label} Plan',
-                              color: theme.colorScheme.primary,
-                            ),
                           ],
                         ),
                       ],
