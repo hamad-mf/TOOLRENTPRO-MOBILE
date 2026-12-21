@@ -1,0 +1,191 @@
+# ToolRent Pro Admin
+
+Super Admin application for the ToolRent Pro platform. This Flutter app enables platform administrators to manage shops, users, and global settings.
+
+## Project Status
+
+✅ **Phase 1 - Week 1: Foundation Complete**
+- Flutter project created and configured
+- Project structure established
+- Theme system implemented (Blue + Black/White with Light/Dark modes)
+- State management setup (Riverpod)
+- All dependencies installed
+
+## Architecture
+
+This app follows a clean architecture pattern with feature-based organization:
+
+```
+lib/
+├── core/              # Core app functionality
+│   ├── constants/     # App-wide constants
+│   ├── theme/         # Theme system (✅ Complete)
+│   ├── utils/         # Utilities and helpers
+│   └── errors/        # Error handling
+├── features/          # Feature modules
+│   ├── auth/          # Authentication
+│   ├── dashboard/     # Platform dashboard
+│   ├── shops/         # Shop management
+│   ├── users/         # User management
+│   └── settings/      # Global settings
+├── shared/            # Shared widgets and providers
+│   ├── widgets/       # Reusable UI components
+│   └── providers/     # Shared providers (✅ Theme provider complete)
+└── routing/           # Navigation configuration
+```
+
+## Theme System
+
+### Color Palette
+
+**Light Theme:**
+- Primary: `#0D6EFD` (Bright Blue)
+- Background: `#F6F7F9` (Light Gray)
+- Surface: `#FFFFFF` (White)
+- Text Primary: `#1F2329` (Near Black)
+
+**Dark Theme:**
+- Primary: `#3B82F6` (Softer Blue)
+- Background: `#0F1115` (Very Dark)
+- Surface: `#171A21` (Dark Surface)
+- Text Primary: `#E6E8EB` (Off-White)
+
+### Theme Switching
+
+The app supports three theme modes:
+- **Light**: Always use light theme
+- **Dark**: Always use dark theme
+- **System**: Follow device theme preference
+
+Theme preference is persisted locally and survives app restarts.
+
+## Dependencies
+
+### State Management
+- `flutter_riverpod`: ^2.5.1
+- `riverpod_annotation`: ^2.3.5
+- `riverpod_generator`: ^2.3.11
+
+### Navigation
+- `go_router`: ^13.2.0
+
+### Firebase (To be configured)
+- `firebase_core`: ^2.27.0
+- `firebase_auth`: ^4.17.8
+- `cloud_firestore`: ^4.15.8
+- `cloud_functions`: ^4.6.8
+- `firebase_storage`: ^11.6.9
+- `firebase_app_check`: ^0.2.1+16
+
+### UI & Charts
+- `fl_chart`: ^0.66.2
+- `shimmer`: ^3.0.0
+- `cached_network_image`: ^3.3.1
+
+### Utilities
+- `intl`: ^0.19.0
+- `shared_preferences`: ^2.2.2
+- `flutter_secure_storage`: ^9.0.0
+- `logger`: ^2.0.2+1
+
+## Development Setup
+
+### Prerequisites
+- Flutter SDK 3.x
+- Dart SDK 3.2+
+- Android Studio / VS Code with Flutter extension
+- Git
+
+### Installation
+
+1. Clone the repository
+2. Navigate to project directory:
+   ```bash
+   cd toolrent-admin
+   ```
+3. Install dependencies:
+   ```bash
+   flutter pub get
+   ```
+4. Run the app:
+   ```bash
+   flutter run
+   ```
+
+### Code Analysis
+
+```bash
+flutter analyze
+```
+
+### Testing
+
+```bash
+flutter test
+```
+
+## Next Steps
+
+According to `SUPER_ADMIN_APP_PLAN.md`:
+
+**Week 1 (Remaining):**
+- [ ] Firebase project setup
+- [ ] Configure Firestore collections
+- [ ] Deploy initial Cloud Functions
+- [ ] Set up App Check
+
+**Week 2:**
+- [ ] Complete UI component library
+- [ ] Authentication module implementation
+- [ ] Login screen
+- [ ] Password recovery flow
+
+**Week 3-4:**
+- [ ] Platform dashboard
+- [ ] Shop management (CRUD)
+
+## Related Documentation
+
+- **Master Plan**: `../MASTER_DEVELOPMENT_PLAN.md`
+- **Super Admin Plan**: `../SUPER_ADMIN_APP_PLAN.md`
+- **Requirements**: `../MOBILE_REQUIREMENTS.md`
+
+## Configuration Files
+
+### Package ID
+- **Android**: `com.toolrent.admin`
+- **iOS**: `com.toolrent.admin`
+- **Organization**: `com.toolrent`
+
+### Build Configuration
+
+**Debug:**
+- Application name: ToolRent Pro Admin (Debug)
+- Package suffix: `.dev`
+
+**Release:**
+- Application name: ToolRent Pro Admin
+- Package: `com.toolrent.admin`
+
+## Code Style
+
+This project follows the official Flutter style guide and uses `flutter_lints` for static analysis.
+
+### Key Conventions
+- Use `const` constructors where possible
+- Prefer `final` over `var`
+- Use meaningful variable names
+- Document public APIs
+- Keep widgets small and focused
+- Extract reusable widgets to `shared/widgets/`
+
+## License
+
+Proprietary - ToolRent Pro Platform
+
+---
+
+**Last Updated:** December 21, 2026  
+**Version:** 1.0.0+1  
+**Flutter Version:** 3.x  
+**Status:** Foundation Phase Complete ✅
