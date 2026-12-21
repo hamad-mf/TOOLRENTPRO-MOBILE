@@ -222,7 +222,10 @@ class _UserFormScreenState extends ConsumerState<UserFormScreen> {
             Text('Role & Shop', style: theme.textTheme.titleMedium),
             const SizedBox(height: 12),
             DropdownButtonFormField<UserRole>(
-              value: _role,
+              // initialValue does not react to external changes, so the
+              // key recreates the field when the role changes.
+              key: ValueKey(_role),
+              initialValue: _role,
               decoration: const InputDecoration(
                 labelText: 'System Role *',
                 prefixIcon: Icon(Icons.admin_panel_settings_outlined),
@@ -243,7 +246,10 @@ class _UserFormScreenState extends ConsumerState<UserFormScreen> {
             ),
             const SizedBox(height: 16),
             DropdownButtonFormField<String>(
-              value: _role.isSuperAdmin ? null : _shopId,
+              // Recreate when role/shop selection changes so initialValue
+              // reflects the reset (null for Super Admin) or the pick.
+              key: ValueKey('shop-${_role.name}-$_shopId'),
+              initialValue: _role.isSuperAdmin ? null : _shopId,
               decoration: InputDecoration(
                 labelText: _role.isSuperAdmin
                     ? 'Shop (Global access)'

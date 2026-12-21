@@ -10,12 +10,19 @@ final usersRepositoryProvider = Provider<UsersRepository>(
 /// Holds the user list and applies in-memory CRUD on top of the
 /// repository. Swap [usersRepositoryProvider] for a Firebase
 /// implementation later and this notifier stays as-is.
-class UsersNotifier extends StateNotifier<List<AppUser>> {
-  UsersNotifier(this._repository) : super(const []) {
+class UsersNotifier extends Notifier<List<AppUser>> {
+  @override
+  List<AppUser> build() {
+    // Rebuild (and reload) if the repository implementation changes,
+    // e.g. when the mock is swapped for Firebase.
+    ref.watch(usersRepositoryProvider);
+    // load() assigns state only after its await, so this does not
+    // set state during build.
     load();
+    return const [];
   }
 
-  final UsersRepository _repository;
+  UsersRepository get _repository => ref.read(usersRepositoryProvider);
 
   Future<void> load() async {
     state = await _repository.fetchUsers();
@@ -79,6 +86,6 @@ class UsersNotifier extends StateNotifier<List<AppUser>> {
   }
 }
 
-final usersProvider = StateNotifierProvider<UsersNotifier, List<AppUser>>(
-  (ref) => UsersNotifier(ref.watch(usersRepositoryProvider)),
+final usersProvider = NotifierProvider<UsersNotifier, List<AppUser>>(
+  UsersNotifier.new,
 );
