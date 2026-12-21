@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../../../shared/widgets/feedback/error_snackbar.dart';
 
 import '../../../../shared/widgets/feedback/empty_state.dart';
 import '../../../../shared/widgets/feedback/status_badge.dart';
@@ -31,7 +32,7 @@ enum _ShopFilter {
 }
 
 /// Shops management screen: search, filter, inspect, create,
-/// edit, suspend/activate and delete shops (mock data for now).
+/// edit, suspend/activate and delete shops.
 class ShopsScreen extends ConsumerStatefulWidget {
   const ShopsScreen({super.key});
 
@@ -83,7 +84,13 @@ class _ShopsScreenState extends ConsumerState<ShopsScreen> {
       destructive: shop.active,
     );
     if (!confirmed || !mounted) return;
-    await ref.read(shopsProvider.notifier).setActive(shop.id, !shop.active);
+    try {
+      await ref.read(shopsProvider.notifier).setActive(shop.id, !shop.active);
+    } catch (e) {
+      if (!mounted) return;
+      showErrorSnackBar(context, e);
+      return;
+    }
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
@@ -103,10 +110,17 @@ class _ShopsScreenState extends ConsumerState<ShopsScreen> {
       destructive: true,
     );
     if (!confirmed || !mounted) return;
-    await ref.read(shopsProvider.notifier).deleteShop(shop.id);
+    try {
+      await ref.read(shopsProvider.notifier).deleteShop(shop.id);
+    } catch (e) {
+      if (!mounted) return;
+      showErrorSnackBar(context, e);
+      return;
+    }
     if (!mounted) return;
-    ScaffoldMessenger.of(context)
-        .showSnackBar(const SnackBar(content: Text('Shop deleted')));
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(const SnackBar(content: Text('Shop deleted')));
   }
 
   void _clearFilters() {
@@ -176,7 +190,8 @@ class _ShopsScreenState extends ConsumerState<ShopsScreen> {
                 ? EmptyState(
                     icon: Icons.store,
                     title: 'No shops yet',
-                    message: 'Create your first shop to get started with the platform',
+                    message:
+                        'Create your first shop to get started with the platform',
                     actionLabel: 'Create Shop',
                     onAction: _openCreate,
                   )

@@ -1,24 +1,30 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../data/shops_repository.dart';
 import '../../domain/shop.dart';
 
 final shopsRepositoryProvider = Provider<ShopsRepository>(
-  (ref) => MockShopsRepository(),
+  (ref) => FirestoreShopsRepository(),
 );
 
-/// Holds the shop list and applies in-memory CRUD on top of the
-/// repository. Swap [shopsRepositoryProvider] for a Firestore
-/// implementation later and this notifier stays as-is.
+/// Holds the shop list, driven live by the repository stream
+/// (Firestore snapshots in the real app).
 class ShopsNotifier extends Notifier<List<Shop>> {
+  StreamSubscription<List<Shop>>? _subscription;
+
   @override
   List<Shop> build() {
-    // Rebuild (and reload) if the repository implementation changes,
-    // e.g. when the mock is swapped for Firestore.
-    ref.watch(shopsRepositoryProvider);
-    // load() assigns state only after its await, so this does not
-    // set state during build.
-    load();
+    final repository = ref.watch(shopsRepositoryProvider);
+    _subscription?.cancel();
+    _subscription = repository.watchShops().listen(
+      (shops) => state = shops,
+      // Keep the last known list on stream errors (e.g. rules not
+      // deployed yet); pull-to-refresh surfaces the error instead.
+      onError: (_) {},
+    );
+    ref.onDispose(() => _subscription?.cancel());
     return const [];
   }
 
@@ -43,8 +49,10 @@ class ShopsNotifier extends Notifier<List<Shop>> {
   }
 
   Future<void> addShop(Shop shop) async {
-    await _repository.createShop(shop);
-    state = [shop, ...state];
+    final created = await _repository.createShop(shop);
+    if (!state.any((item) => item.id == created.id)) {
+      state = [created, ...state];
+    }
   }
 
   Future<void> updateShop(Shop shop) async {

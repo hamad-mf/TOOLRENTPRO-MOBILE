@@ -1,22 +1,195 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
+
+import '../../../core/firebase/firestore_converters.dart';
+import '../../admin_key/data/firebase_admin_api.dart';
 import '../domain/app_user.dart';
 
-/// Data layer for users.
+/// Data layer for users (`users/{uid}` in Firestore + Firebase Auth).
 ///
-/// The UI only talks to this interface (through [UsersNotifier]), so a
-/// Firebase Auth + Firestore implementation can replace
-/// [MockUsersRepository] later without touching any screen.
+/// The UI only talks to this interface (through [UsersNotifier]).
+/// [FirestoreUsersRepository] is the real implementation: Auth account
+/// operations go through the Admin REST API (imported service-account
+/// key), profile documents through Firestore. [MockUsersRepository]
+/// remains for widget tests.
 abstract class UsersRepository {
+  Stream<List<AppUser>> watchUsers();
   Future<List<AppUser>> fetchUsers();
-  Future<void> createUser(AppUser user, {required String password});
+
+  /// Creates the Auth account + profile document and returns the user
+  /// with its real uid (the incoming [AppUser.id] is temporary).
+  Future<AppUser> createUser(AppUser user, {required String password});
   Future<void> updateUser(AppUser user, {String? newPassword});
   Future<void> deleteUser(String userId);
+}
+
+Map<String, dynamic> _claimsFor(AppUser user) => {
+  'role': user.role.value,
+  'shopId': user.shopId,
+};
+
+class FirestoreUsersRepository implements UsersRepository {
+  FirestoreUsersRepository({
+    required FirebaseAdminApi adminApi,
+    FirebaseFirestore? firestore,
+  }) : _adminApi = adminApi,
+       _firestore = firestore ?? FirebaseFirestore.instance;
+
+  final FirebaseAdminApi _adminApi;
+  final FirebaseFirestore _firestore;
+
+  CollectionReference<Map<String, dynamic>> get _users =>
+      _firestore.collection('users');
+
+  DocumentReference<Map<String, dynamic>> _shopDoc(String shopId) =>
+      _firestore.collection('shops').doc(shopId);
+
+  @override
+  Stream<List<AppUser>> watchUsers() {
+    return _users
+        .orderBy('createdAt', descending: true)
+        .snapshots()
+        .map(
+          (snapshot) => snapshot.docs
+              .map(
+                (doc) =>
+                    AppUser.fromMap(doc.id, decodeFirestoreDates(doc.data())),
+              )
+              .toList(),
+        );
+  }
+
+  @override
+  Future<List<AppUser>> fetchUsers() async {
+    final snapshot = await _users.orderBy('createdAt', descending: true).get();
+    return snapshot.docs
+        .map((doc) => AppUser.fromMap(doc.id, decodeFirestoreDates(doc.data())))
+        .toList();
+  }
+
+  @override
+  Future<AppUser> createUser(AppUser user, {required String password}) async {
+    // Auth first: if this throws (no key imported, email exists, …)
+    // nothing has been written anywhere.
+    final uid = await _adminApi.createUser(
+      email: user.email,
+      password: password,
+      displayName: user.displayName,
+      disabled: !user.active,
+      customClaims: _claimsFor(user),
+    );
+    final created = AppUser(
+      id: uid,
+      displayName: user.displayName,
+      email: user.email,
+      role: user.role,
+      shopId: user.shopId,
+      active: user.active,
+      lastLogin: user.lastLogin,
+      processedRentalsCount: user.processedRentalsCount,
+      createdAt: user.createdAt,
+      updatedAt: user.updatedAt,
+    );
+    try {
+      final batch = _firestore.batch();
+      batch.set(_users.doc(uid), encodeFirestoreDates(created.toMap()));
+      if (created.shopId != null) {
+        batch.update(_shopDoc(created.shopId!), {
+          'currentUsersCount': FieldValue.increment(1),
+        });
+      }
+      await batch.commit();
+    } catch (e) {
+      // No silent orphan: tell the admin exactly which Auth account
+      // exists without a profile document.
+      throw AdminApiException(
+        'Auth user created (uid: $uid) but saving the profile failed: '
+        '$e Create users/$uid manually in the Firestore console, or '
+        'delete uid $uid in Authentication and try again.',
+      );
+    }
+    return created;
+  }
+
+  @override
+  Future<void> updateUser(AppUser user, {String? newPassword}) async {
+    final existingDoc = await _users.doc(user.id).get();
+    final existingData = existingDoc.data();
+    final previousShopId = existingData == null
+        ? null
+        : existingData['shopId'] as String?;
+
+    // Auth side first (email/password/disabled/claims). Throws the
+    // "import key in Settings" prompt when no key is imported.
+    await _adminApi.updateUser(
+      user.id,
+      email: user.email,
+      password: newPassword,
+      displayName: user.displayName,
+      disabled: !user.active,
+      customClaims: _claimsFor(user),
+    );
+
+    try {
+      final batch = _firestore.batch();
+      batch.set(
+        _users.doc(user.id),
+        encodeFirestoreDates(user.toMap()),
+        SetOptions(merge: true),
+      );
+      if (previousShopId != user.shopId) {
+        if (previousShopId != null) {
+          batch.update(_shopDoc(previousShopId), {
+            'currentUsersCount': FieldValue.increment(-1),
+          });
+        }
+        if (user.shopId != null) {
+          batch.update(_shopDoc(user.shopId!), {
+            'currentUsersCount': FieldValue.increment(1),
+          });
+        }
+      }
+      await batch.commit();
+    } catch (e) {
+      throw AdminApiException(
+        'Auth account updated (uid: ${user.id}) but saving the profile '
+        'failed: $e Retry the edit to sync the profile document.',
+      );
+    }
+  }
+
+  @override
+  Future<void> deleteUser(String userId) async {
+    final existingDoc = await _users.doc(userId).get();
+    final shopId = existingDoc.data()?['shopId'] as String?;
+
+    // Auth first; a missing Auth account is treated as already
+    // deleted so a retry can finish removing the profile.
+    await _adminApi.deleteUser(userId);
+
+    final batch = _firestore.batch();
+    batch.delete(_users.doc(userId));
+    if (shopId != null) {
+      batch.update(_shopDoc(shopId), {
+        'currentUsersCount': FieldValue.increment(-1),
+      });
+    }
+    await batch.commit();
+  }
 }
 
 /// In-memory mock implementation with realistic demo data.
 /// Changes live for the app session only — nothing is persisted yet,
 /// and passwords are accepted but never stored.
 class MockUsersRepository implements UsersRepository {
-  final List<AppUser> _users = List.of(_seedUsers);
+  MockUsersRepository({List<AppUser>? seed})
+    : _users = List.of(seed ?? _seedUsers);
+
+  final List<AppUser> _users;
+
+  @override
+  Stream<List<AppUser>> watchUsers() async* {
+    yield List.unmodifiable(_users);
+  }
 
   @override
   Future<List<AppUser>> fetchUsers() async {
@@ -25,8 +198,9 @@ class MockUsersRepository implements UsersRepository {
   }
 
   @override
-  Future<void> createUser(AppUser user, {required String password}) async {
+  Future<AppUser> createUser(AppUser user, {required String password}) async {
     _users.insert(0, user);
+    return user;
   }
 
   @override

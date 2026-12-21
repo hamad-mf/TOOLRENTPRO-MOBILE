@@ -1,25 +1,33 @@
 import 'package:flutter/material.dart';
 import 'package:fl_chart/fl_chart.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:toolrent_admin/shared/widgets/cards/metric_card.dart';
 import 'package:toolrent_admin/core/theme/app_colors.dart';
 
-/// Platform dashboard showing key metrics and analytics
-class DashboardScreen extends StatefulWidget {
+import '../../../shops/domain/shop.dart';
+import '../../../shops/presentation/providers/shops_provider.dart';
+import '../../../users/presentation/providers/users_provider.dart';
+
+/// Platform dashboard showing key metrics from live Firestore data
+/// (via the shops/users providers). A fresh project shows zeros.
+class DashboardScreen extends ConsumerStatefulWidget {
   const DashboardScreen({super.key});
 
   @override
-  State<DashboardScreen> createState() => _DashboardScreenState();
+  ConsumerState<DashboardScreen> createState() => _DashboardScreenState();
 }
 
-class _DashboardScreenState extends State<DashboardScreen>
+class _DashboardScreenState extends ConsumerState<DashboardScreen>
     with SingleTickerProviderStateMixin {
   late AnimationController _animationController;
   late Animation<double> _fadeAnimation;
 
-  // Demo data
-  final int _totalShops = 24;
-  final int _activeShops = 21;
-  final int _totalUsers = 156;
+  List<Shop> get _shops => ref.watch(shopsProvider);
+  int get _totalShops => _shops.length;
+  int get _activeShops => _shops.where((shop) => shop.active).length;
+  int get _totalUsers => ref.watch(usersProvider).length;
+  int get _superAdmins =>
+      ref.watch(usersProvider).where((user) => user.isSuperAdmin).length;
 
   @override
   void initState() {
@@ -124,7 +132,7 @@ class _DashboardScreenState extends State<DashboardScreen>
         700,
         MetricCard(
           title: 'Super Admins',
-          value: '3',
+          value: _superAdmins.toString(),
           icon: Icons.admin_panel_settings,
           iconColor: Colors.orange,
           subtitle: 'Platform access',
@@ -168,6 +176,40 @@ class _DashboardScreenState extends State<DashboardScreen>
 
   Widget _buildShopGrowthChart() {
     final theme = Theme.of(context);
+    final now = DateTime.now();
+    final months = [
+      for (var i = 5; i >= 0; i--) DateTime(now.year, now.month - i),
+    ];
+    const monthNames = [
+      'Jan',
+      'Feb',
+      'Mar',
+      'Apr',
+      'May',
+      'Jun',
+      'Jul',
+      'Aug',
+      'Sep',
+      'Oct',
+      'Nov',
+      'Dec',
+    ];
+    // Cumulative shop count at the end of each month.
+    final spots = <FlSpot>[
+      for (var i = 0; i < months.length; i++)
+        FlSpot(
+          i.toDouble(),
+          _shops
+              .where(
+                (shop) => shop.createdAt.isBefore(
+                  DateTime(months[i].year, months[i].month + 1),
+                ),
+              )
+              .length
+              .toDouble(),
+        ),
+    ];
+    final maxY = (spots.last.y < 4 ? 4 : spots.last.y + 2).toDouble();
 
     return Card(
       child: Padding(
@@ -216,20 +258,12 @@ class _DashboardScreenState extends State<DashboardScreen>
                       sideTitles: SideTitles(
                         showTitles: true,
                         getTitlesWidget: (value, meta) {
-                          const months = [
-                            'Jul',
-                            'Aug',
-                            'Sep',
-                            'Oct',
-                            'Nov',
-                            'Dec'
-                          ];
-                          if (value.toInt() >= 0 &&
-                              value.toInt() < months.length) {
+                          final index = value.toInt();
+                          if (index >= 0 && index < months.length) {
                             return Padding(
                               padding: const EdgeInsets.only(top: 8),
                               child: Text(
-                                months[value.toInt()],
+                                monthNames[months[index].month - 1],
                                 style: theme.textTheme.bodySmall,
                               ),
                             );
@@ -248,28 +282,19 @@ class _DashboardScreenState extends State<DashboardScreen>
                   borderData: FlBorderData(show: false),
                   lineBarsData: [
                     LineChartBarData(
-                      spots: const [
-                        FlSpot(0, 2),
-                        FlSpot(1, 4),
-                        FlSpot(2, 3),
-                        FlSpot(3, 5),
-                        FlSpot(4, 6),
-                        FlSpot(5, 8),
-                      ],
+                      spots: spots,
                       isCurved: true,
                       color: theme.colorScheme.primary,
                       barWidth: 3,
                       dotData: const FlDotData(show: true),
                       belowBarData: BarAreaData(
                         show: true,
-                        color: theme.colorScheme.primary.withValues(
-                          alpha: 0.1,
-                        ),
+                        color: theme.colorScheme.primary.withValues(alpha: 0.1),
                       ),
                     ),
                   ],
                   minY: 0,
-                  maxY: 10,
+                  maxY: maxY,
                 ),
               ),
             ),
@@ -311,26 +336,37 @@ class _DashboardScreenState extends State<DashboardScreen>
                       width: 200,
                       height: 200,
                       child: PieChart(
-                      PieChartData(
-                        sectionsSpace: 2,
-                        centerSpaceRadius: 50,
-                        sections: statusCounts.entries.map((entry) {
-                          final color = _getStatusColor(entry.key);
-                          final percentage =
-                              (entry.value / _totalShops * 100).toStringAsFixed(1);
+                        PieChartData(
+                          sectionsSpace: 2,
+                          centerSpaceRadius: 50,
+                          sections: _totalShops == 0
+                              ? [
+                                  PieChartSectionData(
+                                    value: 1,
+                                    title: '',
+                                    color: theme.colorScheme.onSurface
+                                        .withValues(alpha: 0.15),
+                                    radius: 60,
+                                  ),
+                                ]
+                              : statusCounts.entries.map((entry) {
+                                  final color = _getStatusColor(entry.key);
+                                  final percentage =
+                                      (entry.value / _totalShops * 100)
+                                          .toStringAsFixed(1);
 
-                          return PieChartSectionData(
-                            value: entry.value.toDouble(),
-                            title: '$percentage%',
-                            color: color,
-                            radius: 60,
-                            titleStyle: const TextStyle(
-                              fontSize: 12,
-                              fontWeight: FontWeight.bold,
-                              color: Colors.white,
-                            ),
-                          );
-                        }).toList(),
+                                  return PieChartSectionData(
+                                    value: entry.value.toDouble(),
+                                    title: '$percentage%',
+                                    color: color,
+                                    radius: 60,
+                                    titleStyle: const TextStyle(
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.bold,
+                                      color: Colors.white,
+                                    ),
+                                  );
+                                }).toList(),
                         ),
                       ),
                     ),
@@ -413,10 +449,11 @@ class _DashboardScreenState extends State<DashboardScreen>
                         ),
                         const SizedBox(height: 4),
                         Text(
-                          '$_totalShops shops currently active',
+                          '$_activeShops of $_totalShops shops currently active',
                           style: theme.textTheme.bodySmall?.copyWith(
-                            color:
-                                theme.colorScheme.onSurface.withValues(alpha: 0.7),
+                            color: theme.colorScheme.onSurface.withValues(
+                              alpha: 0.7,
+                            ),
                           ),
                         ),
                       ],
@@ -443,15 +480,23 @@ class _DashboardScreenState extends State<DashboardScreen>
   }
 
   Future<void> _handleRefresh() async {
-    // Simulate refresh
-    await Future.delayed(const Duration(seconds: 1));
-    if (mounted) {
+    try {
+      await Future.wait([
+        ref.read(shopsProvider.notifier).load(),
+        ref.read(usersProvider.notifier).load(),
+      ]);
+      if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content: Text('Dashboard refreshed!'),
           duration: Duration(seconds: 1),
         ),
       );
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('Refresh failed: $e')));
     }
   }
 }

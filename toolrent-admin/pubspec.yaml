@@ -8,11 +8,6 @@ environment:
   flutter: '>=3.41.0'
 
 # Only packages actually imported by lib/ are declared here.
-# Firebase, go_router, image/file pickers and the other scaffolding
-# packages were removed: they were unused, and their 2024-era versions
-# (e.g. file_picker 6.2.1, which still references the removed v1
-# embedding PluginRegistry.Registrar) break the build on Flutter 3.41.
-# Re-add them at current versions when the phase that needs them starts.
 dependencies:
   flutter:
     sdk: flutter
@@ -33,6 +28,25 @@ dependencies:
 
   # Charts
   fl_chart: ^1.3.2
+
+  # Firebase (project: toolrent-pro)
+  # Pinned to the 4.x/6.x/6.x line: firebase_core 5.x (with matching
+  # firebase_auth 7.x / cloud_firestore 7.x) requires Dart ^3.12 /
+  # Flutter >=3.44, above this project's Dart 3.11 / Flutter 3.41.
+  # 4.15.2 / 6.7.1 / 6.10.2 are the latest releases on the compatible
+  # line (sdk ^3.6, flutter >=3.27). Upgrade all three together when
+  # the toolchain moves to Dart 3.12+.
+  firebase_core: ^4.15.2
+  firebase_auth: ^6.7.1
+  cloud_firestore: ^6.10.2
+
+  # Service-account key import (internal admin tool only): pick the
+  # JSON file, keep it in secure storage, sign Admin REST calls.
+  # file_picker 13.6.3 requires Dart >=3.11 / Flutter >=3.41 exactly.
+  file_picker: ^13.6.3
+  flutter_secure_storage: ^11.2.0
+  http: ^1.7.0
+  dart_jsonwebtoken: ^3.4.2
 
 dev_dependencies:
   flutter_test:

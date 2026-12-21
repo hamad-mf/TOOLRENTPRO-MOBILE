@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../../../shared/widgets/feedback/error_snackbar.dart';
 
 import '../../../../shared/widgets/buttons/primary_button.dart';
 import '../../../../shared/widgets/buttons/secondary_button.dart';
@@ -113,15 +114,22 @@ class _UserFormScreenState extends ConsumerState<UserFormScreen> {
       updatedAt: now,
     );
 
-    if (_isEditing) {
-      await usersNotifier.updateUser(
-        user,
-        newPassword: _passwordController.text.isEmpty
-            ? null
-            : _passwordController.text,
-      );
-    } else {
-      await usersNotifier.addUser(user, password: _passwordController.text);
+    try {
+      if (_isEditing) {
+        await usersNotifier.updateUser(
+          user,
+          newPassword: _passwordController.text.isEmpty
+              ? null
+              : _passwordController.text,
+        );
+      } else {
+        await usersNotifier.addUser(user, password: _passwordController.text);
+      }
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _saving = false);
+      showErrorSnackBar(context, e);
+      return;
     }
 
     if (!mounted) return;

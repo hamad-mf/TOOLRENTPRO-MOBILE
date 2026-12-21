@@ -1,24 +1,32 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../admin_key/presentation/providers/admin_key_provider.dart';
 import '../../data/users_repository.dart';
 import '../../domain/app_user.dart';
 
 final usersRepositoryProvider = Provider<UsersRepository>(
-  (ref) => MockUsersRepository(),
+  (ref) =>
+      FirestoreUsersRepository(adminApi: ref.watch(firebaseAdminApiProvider)),
 );
 
-/// Holds the user list and applies in-memory CRUD on top of the
-/// repository. Swap [usersRepositoryProvider] for a Firebase
-/// implementation later and this notifier stays as-is.
+/// Holds the user list, driven live by the repository stream
+/// (Firestore snapshots in the real app).
 class UsersNotifier extends Notifier<List<AppUser>> {
+  StreamSubscription<List<AppUser>>? _subscription;
+
   @override
   List<AppUser> build() {
-    // Rebuild (and reload) if the repository implementation changes,
-    // e.g. when the mock is swapped for Firebase.
-    ref.watch(usersRepositoryProvider);
-    // load() assigns state only after its await, so this does not
-    // set state during build.
-    load();
+    final repository = ref.watch(usersRepositoryProvider);
+    _subscription?.cancel();
+    _subscription = repository.watchUsers().listen(
+      (users) => state = users,
+      // Keep the last known list on stream errors; pull-to-refresh
+      // surfaces the error instead.
+      onError: (_) {},
+    );
+    ref.onDispose(() => _subscription?.cancel());
     return const [];
   }
 
@@ -62,8 +70,10 @@ class UsersNotifier extends Notifier<List<AppUser>> {
   }
 
   Future<void> addUser(AppUser user, {required String password}) async {
-    await _repository.createUser(user, password: password);
-    state = [user, ...state];
+    final created = await _repository.createUser(user, password: password);
+    if (!state.any((item) => item.id == created.id)) {
+      state = [created, ...state];
+    }
   }
 
   Future<void> updateUser(AppUser user, {String? newPassword}) async {
