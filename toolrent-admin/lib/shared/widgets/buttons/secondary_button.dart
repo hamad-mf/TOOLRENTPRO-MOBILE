@@ -26,6 +26,9 @@ class SecondaryButton extends StatelessWidget {
       height: 48,
       child: OutlinedButton(
         onPressed: isLoading ? null : onPressed,
+        style: OutlinedButton.styleFrom(
+          padding: const EdgeInsets.symmetric(horizontal: 12),
+        ),
         child: isLoading
             ? SizedBox(
                 height: 20,
@@ -37,17 +40,20 @@ class SecondaryButton extends StatelessWidget {
                   ),
                 ),
               )
-            : icon != null
-                ? Row(
-                    mainAxisSize: MainAxisSize.min,
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
+            : FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    if (icon != null) ...[
                       Icon(icon, size: 20),
                       const SizedBox(width: 8),
-                      Text(label),
                     ],
-                  )
-                : Text(label),
+                    Text(label, softWrap: false),
+                  ],
+                ),
+              ),
       ),
     );
   }

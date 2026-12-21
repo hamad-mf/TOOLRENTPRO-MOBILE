@@ -103,18 +103,33 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   ),
                   const SizedBox(height: 8),
                   SegmentedButton<String>(
+                    showSelectedIcon: false,
+                    style: const ButtonStyle(
+                      padding: WidgetStatePropertyAll(
+                        EdgeInsets.symmetric(horizontal: 8),
+                      ),
+                    ),
                     segments: const [
                       ButtonSegment(
                         value: 'Basic',
-                        label: Text('Basic'),
+                        label: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: Text('Basic', softWrap: false),
+                        ),
                       ),
                       ButtonSegment(
                         value: 'Standard',
-                        label: Text('Standard'),
+                        label: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: Text('Standard', softWrap: false),
+                        ),
                       ),
                       ButtonSegment(
                         value: 'Premium',
-                        label: Text('Premium'),
+                        label: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: Text('Premium', softWrap: false),
+                        ),
                       ),
                     ],
                     selected: {_defaultPlan},

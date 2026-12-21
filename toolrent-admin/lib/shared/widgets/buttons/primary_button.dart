@@ -26,6 +26,9 @@ class PrimaryButton extends StatelessWidget {
       height: 48,
       child: ElevatedButton(
         onPressed: isLoading ? null : onPressed,
+        style: ElevatedButton.styleFrom(
+          padding: const EdgeInsets.symmetric(horizontal: 12),
+        ),
         child: isLoading
             ? const SizedBox(
                 height: 20,
@@ -35,17 +38,20 @@ class PrimaryButton extends StatelessWidget {
                   valueColor: AlwaysStoppedAnimation<Color>(Colors.white),
                 ),
               )
-            : icon != null
-                ? Row(
-                    mainAxisSize: MainAxisSize.min,
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
+            : FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    if (icon != null) ...[
                       Icon(icon, size: 20),
                       const SizedBox(width: 8),
-                      Text(label),
                     ],
-                  )
-                : Text(label),
+                    Text(label, softWrap: false),
+                  ],
+                ),
+              ),
       ),
     );
   }
