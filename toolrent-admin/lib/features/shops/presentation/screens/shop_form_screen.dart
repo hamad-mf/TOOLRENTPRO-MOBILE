@@ -184,10 +184,21 @@ class _ShopFormScreenState extends ConsumerState<ShopFormScreen> {
             Text('Plan & Limits', style: theme.textTheme.titleMedium),
             const SizedBox(height: 12),
             SegmentedButton<ShopPlan>(
+              showSelectedIcon: false,
+              style: const ButtonStyle(
+                padding: WidgetStatePropertyAll(
+                  EdgeInsets.symmetric(horizontal: 8),
+                ),
+              ),
               segments: ShopPlan.values
                   .map(
-                    (plan) =>
-                        ButtonSegment(value: plan, label: Text(plan.label)),
+                    (plan) => ButtonSegment(
+                      value: plan,
+                      label: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Text(plan.label, softWrap: false),
+                      ),
+                    ),
                   )
                   .toList(),
               selected: {_plan},

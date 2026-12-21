@@ -82,93 +82,90 @@ class _DashboardScreenState extends State<DashboardScreen>
   }
 
   Widget _buildMetricsGrid() {
-    return GridView.count(
-      crossAxisCount: 2,
-      shrinkWrap: true,
-      physics: const NeverScrollableScrollPhysics(),
-      mainAxisSpacing: 16,
-      crossAxisSpacing: 16,
-      childAspectRatio: 1.3,
+    // Natural-height rows instead of a fixed-aspect-ratio grid: the card
+    // content (icon, title, value, subtitle) is taller than a 1.3 aspect
+    // ratio allows at phone widths, which overflowed by ~59px. Rows size
+    // to the tallest card, so they fit any width and text scale.
+    final cards = <Widget>[
+      _animatedMetricCard(
+        400,
+        MetricCard(
+          title: 'Total Shops',
+          value: _totalShops.toString(),
+          icon: Icons.store,
+          iconColor: Colors.blue,
+          subtitle: 'Manage Shops',
+          onTap: () {
+            // Navigate to shops
+          },
+        ),
+      ),
+      _animatedMetricCard(
+        500,
+        MetricCard(
+          title: 'Active Shops',
+          value: _activeShops.toString(),
+          icon: Icons.check_circle,
+          iconColor: AppColors.success,
+          subtitle: 'Operational',
+        ),
+      ),
+      _animatedMetricCard(
+        600,
+        MetricCard(
+          title: 'Total Users',
+          value: _totalUsers.toString(),
+          icon: Icons.people,
+          iconColor: Colors.purple,
+          subtitle: 'View All',
+          onTap: () {
+            // Navigate to users
+          },
+        ),
+      ),
+      _animatedMetricCard(
+        700,
+        MetricCard(
+          title: 'Super Admins',
+          value: '3',
+          icon: Icons.admin_panel_settings,
+          iconColor: Colors.orange,
+          subtitle: 'Platform access',
+        ),
+      ),
+    ];
+
+    Widget row(Widget left, Widget right) {
+      return IntrinsicHeight(
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Expanded(child: left),
+            const SizedBox(width: 16),
+            Expanded(child: right),
+          ],
+        ),
+      );
+    }
+
+    return Column(
       children: [
-        TweenAnimationBuilder<double>(
-          tween: Tween(begin: 0.0, end: 1.0),
-          duration: const Duration(milliseconds: 400),
-          curve: Curves.easeOut,
-          builder: (context, value, child) {
-            return Transform.scale(
-              scale: value,
-              child: child,
-            );
-          },
-          child: MetricCard(
-            title: 'Total Shops',
-            value: _totalShops.toString(),
-            icon: Icons.store,
-            iconColor: Colors.blue,
-            subtitle: 'Manage Shops',
-            onTap: () {
-              // Navigate to shops
-            },
-          ),
-        ),
-        TweenAnimationBuilder<double>(
-          tween: Tween(begin: 0.0, end: 1.0),
-          duration: const Duration(milliseconds: 500),
-          curve: Curves.easeOut,
-          builder: (context, value, child) {
-            return Transform.scale(
-              scale: value,
-              child: child,
-            );
-          },
-          child: MetricCard(
-            title: 'Active Shops',
-            value: _activeShops.toString(),
-            icon: Icons.check_circle,
-            iconColor: AppColors.success,
-            subtitle: 'Operational',
-          ),
-        ),
-        TweenAnimationBuilder<double>(
-          tween: Tween(begin: 0.0, end: 1.0),
-          duration: const Duration(milliseconds: 600),
-          curve: Curves.easeOut,
-          builder: (context, value, child) {
-            return Transform.scale(
-              scale: value,
-              child: child,
-            );
-          },
-          child: MetricCard(
-            title: 'Total Users',
-            value: _totalUsers.toString(),
-            icon: Icons.people,
-            iconColor: Colors.purple,
-            subtitle: 'View All',
-            onTap: () {
-              // Navigate to users
-            },
-          ),
-        ),
-        TweenAnimationBuilder<double>(
-          tween: Tween(begin: 0.0, end: 1.0),
-          duration: const Duration(milliseconds: 700),
-          curve: Curves.easeOut,
-          builder: (context, value, child) {
-            return Transform.scale(
-              scale: value,
-              child: child,
-            );
-          },
-          child: MetricCard(
-            title: 'Super Admins',
-            value: '3',
-            icon: Icons.admin_panel_settings,
-            iconColor: Colors.orange,
-            subtitle: 'Platform access',
-          ),
-        ),
+        row(cards[0], cards[1]),
+        const SizedBox(height: 16),
+        row(cards[2], cards[3]),
       ],
+    );
+  }
+
+  Widget _animatedMetricCard(int durationMs, MetricCard card) {
+    return TweenAnimationBuilder<double>(
+      tween: Tween(begin: 0.0, end: 1.0),
+      duration: Duration(milliseconds: durationMs),
+      curve: Curves.easeOut,
+      builder: (context, value, child) {
+        return Transform.scale(scale: value, child: child);
+      },
+      child: card,
     );
   }
 

@@ -165,9 +165,13 @@ class ShopCard extends StatelessWidget {
                     color: theme.colorScheme.onSurface.withValues(alpha: 0.6),
                   ),
                   const SizedBox(width: 4),
-                  Text(
-                    '${shop.currentUsersCount}/${shop.maxUsers} users',
-                    style: theme.textTheme.bodySmall,
+                  Flexible(
+                    child: Text(
+                      '${shop.currentUsersCount}/${shop.maxUsers} users',
+                      style: theme.textTheme.bodySmall,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
                   ),
                   const SizedBox(width: 16),
                   Icon(
@@ -176,9 +180,13 @@ class ShopCard extends StatelessWidget {
                     color: theme.colorScheme.onSurface.withValues(alpha: 0.6),
                   ),
                   const SizedBox(width: 4),
-                  Text(
-                    '${shop.currentToolsCount}/${shop.maxTools} tools',
-                    style: theme.textTheme.bodySmall,
+                  Flexible(
+                    child: Text(
+                      '${shop.currentToolsCount}/${shop.maxTools} tools',
+                      style: theme.textTheme.bodySmall,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
                   ),
                 ],
               ),
