@@ -4,62 +4,47 @@ publish_to: 'none'
 version: 1.0.0+1
 
 environment:
-  sdk: '>=3.2.0 <4.0.0'
+  sdk: ^3.11.0
+  flutter: '>=3.41.0'
 
+# Only packages actually imported by lib/ are declared here.
+# Firebase, go_router, image/file pickers and the other scaffolding
+# packages were removed: they were unused, and their 2024-era versions
+# (e.g. file_picker 6.2.1, which still references the removed v1
+# embedding PluginRegistry.Registrar) break the build on Flutter 3.41.
+# Re-add them at current versions when the phase that needs them starts.
 dependencies:
   flutter:
     sdk: flutter
-  
+
   # State Management
-  flutter_riverpod: ^2.5.1
-  riverpod_annotation: ^2.3.5
-  
-  # Navigation
-  go_router: ^13.2.0
-  
-  # Firebase
-  firebase_core: ^2.27.0
-  firebase_auth: ^4.17.8
-  cloud_firestore: ^4.15.8
-  cloud_functions: ^4.6.8
-  firebase_storage: ^11.6.9
-  firebase_app_check: ^0.2.1+16
-  
+  # Capped below 3.4.0: StateNotifierProvider moved to
+  # package:flutter_riverpod/legacy.dart in 3.4.0; migrate separately.
+  flutter_riverpod: '>=3.3.2 <3.4.0'
+
   # UI & Theme
-  flutter_svg: ^2.0.10
-  cached_network_image: ^3.3.1
+  # shimmer 4.0.0 requires Flutter >=3.44.0 / Dart ^3.12.0.
   shimmer: ^3.0.0
-  
+
   # Utilities
-  intl: ^0.19.0
-  shared_preferences: ^2.2.2
-  flutter_secure_storage: ^9.0.0
-  image_picker: ^1.0.7
-  file_picker: ^6.1.1
-  
+  shared_preferences: ^2.5.6
+
   # Charts
-  fl_chart: ^0.66.2
-  
-  # Logging & Error Handling
-  logger: ^2.0.2+1
-  dartz: ^0.10.1
+  fl_chart: ^1.3.2
 
 dev_dependencies:
   flutter_test:
     sdk: flutter
-  flutter_lints: ^3.0.1
-  riverpod_generator: ^2.3.11
-  build_runner: ^2.4.8
-  mockito: ^5.4.4
+  flutter_lints: ^6.0.0
 
 flutter:
   uses-material-design: true
-  
+
   # Assets will be added as needed
   # assets:
   #   - assets/images/
   #   - assets/icons/
-  
+
   # fonts:
   #   - family: Inter
   #     fonts:
