@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../../../../shared/widgets/branding/toolrent_logo.dart';
 import '../../../auth/domain/session.dart';
 import '../../../auth/domain/shop.dart';
 import '../../../customers/domain/customer_logic.dart' show formatIndianPhone;
@@ -33,9 +34,7 @@ class MyShopScreen extends ConsumerWidget {
         children: [
           Card(
             child: ListTile(
-              leading: const CircleAvatar(
-                child: Icon(Icons.storefront_outlined),
-              ),
+              leading: const ToolRentLogo(size: 48),
               title: Text(
                 shop.displayName,
                 style: theme.textTheme.titleLarge?.copyWith(

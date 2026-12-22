@@ -4,6 +4,38 @@ Shop-owner/staff app for ToolRent Pro. Package `com.toolrent.shop`,
 Android only for now. Same Firebase project as the Admin app
 (`toolrent-pro`), same design/theme, Riverpod + Material 3.
 
+## App logo / launcher icon (2026-12-22)
+
+Approved logo: white crossed wrench + hammer + gear on brand
+blue `#0361EB` (sampled from the old logo). Shown in-app on
+the login screen and My Shop header, decoded at runtime from
+`assets/logo.png.b64` (base64 so the repo stays text-only,
+same pattern as the PDF fonts).
+
+Launcher icons are binary PNGs, so they are generated locally
+once and committed by Hamad:
+
+```
+cd toolrent-shop
+flutter pub get
+dart run tool/generate_icons.dart
+git add android/app/src/main/res
+git commit -m "chore: generated launcher icons"
+git push
+```
+
+That writes legacy `ic_launcher.png` (48-192, full-bleed),
+`ic_launcher_round.png`, and adaptive
+`ic_launcher_foreground.png` (108-432, tools in the safe zone)
+for every density. The adaptive XML
+(`mipmap-anydpi-v26/`) and `#0361EB` background
+(`values/ic_launcher_background.xml`) are already in the repo,
+and the manifest points at `@mipmap/ic_launcher` +
+`@mipmap/ic_launcher_round`. The notification small icon is
+unchanged (`@drawable/ic_launcher`). If the home-screen icon
+looks stale after installing, uninstall/reinstall the app —
+launchers cache icons.
+
 ## Shop contact + report PDF export (2026-12-22)
 
 - **Shop contact**: the Admin app now requires a shop **mobile
