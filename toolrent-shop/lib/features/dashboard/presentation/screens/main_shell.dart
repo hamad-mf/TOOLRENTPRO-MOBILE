@@ -5,6 +5,7 @@ import '../../../../shared/providers/theme_provider.dart';
 import '../../../auth/domain/gate_logic.dart';
 import '../../../auth/domain/session.dart';
 import '../../../auth/presentation/providers/auth_provider.dart';
+import '../../../inventory/presentation/screens/tools_screen.dart';
 import 'dashboard_screen.dart';
 import 'more_screen.dart';
 import 'placeholder_screen.dart';
@@ -109,11 +110,7 @@ class _MainShellState extends ConsumerState<MainShell> {
 
   Widget _screen(ShopTab tab, ShopSession session) => switch (tab) {
     ShopTab.dashboard => DashboardScreen(session: session),
-    ShopTab.tools => const PlaceholderScreen(
-      icon: Icons.build_outlined,
-      title: 'Tools Inventory',
-      phase: 'Phase 3',
-    ),
+    ShopTab.tools => ToolsScreen(session: session),
     ShopTab.customers => const PlaceholderScreen(
       icon: Icons.people_outline,
       title: 'Customers',

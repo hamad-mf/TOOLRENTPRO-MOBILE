@@ -39,6 +39,7 @@ and return JSON. Errors look like `{ "error": "code", "message": "..." }`.
 | PATCH | `/staff/:uid` | shop-admin / super-admin | `{ displayName?, role?, active? }` | `active:false` also disables the Firebase login. Cannot change own role/active. |
 | DELETE | `/staff/:uid` | shop-admin / super-admin | — | Deletes login + profile doc, decrements user count. Cannot delete self. |
 | POST | `/staff/:uid/password-reset` | shop-admin / super-admin | — | Emails a password-reset link to that staff member. |
+| POST | `/upload/image` | any active shop member / super-admin | `{ imageBase64, name? }` | Tool photo upload. Validates JPEG/PNG/WebP, max 4 MB decoded, uploads to ImgBB with the server-side key, returns `201 { url, displayUrl, thumbUrl }`. `503 image-upload-not-configured` until `IMGBB_API_KEY` is set. Rate limit 30/min/IP. |
 
 ## Environment variables
 
@@ -46,6 +47,7 @@ and return JSON. Errors look like `{ "error": "code", "message": "..." }`.
 |---|---|---|
 | `FIREBASE_SERVICE_ACCOUNT` | yes (for staff endpoints) | Full service-account JSON as **one string**. Set only in Render dashboard. Never commit it. |
 | `FIREBASE_WEB_API_KEY` | for reset emails | Firebase console → Project settings → General → **Web API Key**. Used to email password-reset links via Identity Toolkit REST. Without it, accounts are still created but `passwordEmailSent:false`. |
+| `IMGBB_API_KEY` | for photo uploads | Free key from [api.imgbb.com](https://api.imgbb.com/) (create an imgbb.com account first). Used only server-side for `/upload/image`; never put it in the app or repo. Without it, uploads return `503 image-upload-not-configured` and tools can still be saved without photos. |
 | `PORT` | no | Render sets this automatically. Defaults to 3000 locally. |
 
 The server **boots and answers `/health` even without credentials**
@@ -158,3 +160,29 @@ FIREBASE_WEB_API_KEY="..." npm start
   Cloud Functions (Blaze) or any Node host in a day — endpoints don't change.
 - One free service awake 24/7 fits the 750h quota; don't add a second
   always-awake free service to the same workspace.
+
+
+## Photo uploads (Phase 3a)
+
+Tool photos are hosted on ImgBB, but the app never talks to ImgBB
+directly — a key inside an APK can be extracted. Instead:
+
+1. App sends the photo (base64) to `POST /upload/image` with the
+   signed-in staff member's Firebase ID token.
+2. Server verifies the token, active profile, shop role and active
+   shop (same checks as staff endpoints), validates the image
+   (JPEG/PNG/WebP magic bytes, max 4 MB decoded).
+3. Server uploads to ImgBB with `IMGBB_API_KEY` from Render env vars
+   and returns `{ url, displayUrl, thumbUrl }`; the app stores those
+   URLs on the tool document.
+
+### One-time ImgBB setup (Hamad)
+
+1. Create a free account at [imgbb.com](https://imgbb.com/).
+2. Go to [api.imgbb.com](https://api.imgbb.com/) → **Get API key** →
+   copy the key. Do not paste it in chat or commit it anywhere.
+3. Render dashboard → `toolrent-server` service → **Environment** →
+   **Add Environment Variable**: key `IMGBB_API_KEY`, value = the key →
+   Save. Render redeploys automatically; if it does not, use
+   **Manual Deploy → Deploy latest commit**.
+4. Add a tool with a photo in the Shop app to verify.
