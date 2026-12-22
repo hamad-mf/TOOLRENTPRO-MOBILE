@@ -52,6 +52,44 @@ class Shop {
 
   String get displayName => systemName.trim().isNotEmpty ? systemName : name;
 
+  /// Value equality: identical Firestore
+  /// re-emissions must not rebuild dependent providers/screens.
+  @override
+  bool operator ==(Object other) =>
+      other is Shop &&
+      other.id == id &&
+      other.name == name &&
+      other.slug == slug &&
+      other.systemName == systemName &&
+      other.maxUsers == maxUsers &&
+      other.maxTools == maxTools &&
+      other.active == active &&
+      _featuresEqual(other.features, features) &&
+      other.currentUsersCount == currentUsersCount &&
+      other.currentToolsCount == currentToolsCount;
+
+  static bool _featuresEqual(List<ShopFeature> a, List<ShopFeature> b) {
+    if (a.length != b.length) return false;
+    for (var i = 0; i < a.length; i++) {
+      if (a[i] != b[i]) return false;
+    }
+    return true;
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    id,
+    name,
+    slug,
+    systemName,
+    maxUsers,
+    maxTools,
+    active,
+    Object.hashAll(features),
+    currentUsersCount,
+    currentToolsCount,
+  );
+
   factory Shop.fromMap(String id, Map<String, dynamic> map) {
     final rawFeatures = (map['features'] as List<dynamic>? ?? const []);
     return Shop(

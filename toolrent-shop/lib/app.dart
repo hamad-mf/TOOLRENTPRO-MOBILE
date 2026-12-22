@@ -37,6 +37,8 @@ class AuthGate extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final authState = ref.watch(authStateProvider);
     return authState.when(
+      skipLoadingOnReload: true,
+      skipLoadingOnRefresh: true,
       loading: () => const _SplashScreen(),
       error: (error, _) => AccessDeniedScreen(
         reason: 'Could not check your sign-in session: $error',
@@ -49,6 +51,10 @@ class AuthGate extends ConsumerWidget {
             PlatformSettings.defaults;
         final profileState = ref.watch(currentProfileProvider);
         return profileState.when(
+          // A profile/shop stream refresh must not replace the
+          // shell (and any pushed screen) with the splash.
+          skipLoadingOnReload: true,
+          skipLoadingOnRefresh: true,
           loading: () => const _SplashScreen(),
           error: (error, _) => AccessDeniedScreen(
             reason: 'Could not load your profile. ($error)',
@@ -59,6 +65,8 @@ class AuthGate extends ConsumerWidget {
 
             final shopState = ref.watch(currentShopProvider);
             return shopState.when(
+              skipLoadingOnReload: true,
+              skipLoadingOnRefresh: true,
               loading: () => const _SplashScreen(),
               // Rules hide a suspended shop from its members, so a
               // load error here usually means suspension.

@@ -62,6 +62,8 @@ class DashboardScreen extends ConsumerWidget {
           ),
           const SizedBox(height: 16),
           counts.when(
+            skipLoadingOnReload: true,
+            skipLoadingOnRefresh: true,
             loading: () => const _MetricGrid(counts: null),
             error: (_, _) => const _MetricGrid(counts: DashboardCounts()),
             data: (data) => _MetricGrid(

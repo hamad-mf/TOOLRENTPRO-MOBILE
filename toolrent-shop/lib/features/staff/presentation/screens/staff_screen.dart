@@ -197,6 +197,10 @@ class _StaffScreenState extends ConsumerState<StaffScreen> {
           ),
           Expanded(
             child: staffState.when(
+              // Keep the list on screen during stream refreshes
+              // instead of flashing the spinner.
+              skipLoadingOnReload: true,
+              skipLoadingOnRefresh: true,
               loading: () => const Center(child: CircularProgressIndicator()),
               error: (error, _) => EmptyState(
                 icon: Icons.cloud_off_outlined,

@@ -55,6 +55,31 @@ class AppUser {
     return (parts.first[0] + parts.last[0]).toUpperCase();
   }
 
+  /// Value equality: Firestore re-emits identical documents
+  /// (cache-then-server, metadata), and without == each emission
+  /// looks like a change and rebuilds every dependent provider.
+  @override
+  bool operator ==(Object other) =>
+      other is AppUser &&
+      other.id == id &&
+      other.displayName == displayName &&
+      other.email == email &&
+      other.roleValue == roleValue &&
+      other.shopId == shopId &&
+      other.active == active &&
+      other.processedRentalsCount == processedRentalsCount;
+
+  @override
+  int get hashCode => Object.hash(
+    id,
+    displayName,
+    email,
+    roleValue,
+    shopId,
+    active,
+    processedRentalsCount,
+  );
+
   factory AppUser.fromMap(String id, Map<String, dynamic> map) {
     return AppUser(
       id: id,

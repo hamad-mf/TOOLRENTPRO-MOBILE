@@ -19,6 +19,16 @@ class PlatformSettings {
     maintenanceMode: false,
   );
 
+  @override
+  bool operator ==(Object other) =>
+      other is PlatformSettings &&
+      other.platformName == platformName &&
+      other.supportEmail == supportEmail &&
+      other.maintenanceMode == maintenanceMode;
+
+  @override
+  int get hashCode => Object.hash(platformName, supportEmail, maintenanceMode);
+
   factory PlatformSettings.fromMap(Map<String, dynamic>? map) {
     if (map == null) return defaults;
     return PlatformSettings(
@@ -63,4 +73,24 @@ class DashboardCounts {
   final int maintenanceTools;
   final int customers;
   final int activeRentals;
+
+  @override
+  bool operator ==(Object other) =>
+      other is DashboardCounts &&
+      other.totalTools == totalTools &&
+      other.availableTools == availableTools &&
+      other.rentedTools == rentedTools &&
+      other.maintenanceTools == maintenanceTools &&
+      other.customers == customers &&
+      other.activeRentals == activeRentals;
+
+  @override
+  int get hashCode => Object.hash(
+    totalTools,
+    availableTools,
+    rentedTools,
+    maintenanceTools,
+    customers,
+    activeRentals,
+  );
 }
