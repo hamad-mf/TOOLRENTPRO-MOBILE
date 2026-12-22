@@ -1,10 +1,7 @@
 /// Generates every Android launcher icon from the approved logo.
 ///
-/// Why a script: the repo is pushed through a text-only channel,
-/// so binary PNGs cannot be committed by the tooling that opens
-/// PRs. The logo source ships as base64 text
-/// (assets/logo.png.b64, same pattern as the PDF fonts) and this
-/// script materialises the binary icons locally:
+/// The logo source is the plain PNG asset (assets/logo.png);
+/// this script materialises the binary launcher icons locally:
 ///
 ///   cd toolrent-shop
 ///   flutter pub get
@@ -23,7 +20,6 @@
 ///   #0361EB background in values/ic_launcher_background.xml.
 library;
 
-import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
@@ -53,9 +49,8 @@ const _adaptiveSizes = <String, int>{
 
 void main() {
   final root = _findShopRoot();
-  final encoded = File('$root/assets/logo.png').readAsStringSync();
   final source = img.decodePng(
-    base64Decode(encoded.replaceAll(RegExp(r'\s'), '')),
+    File('$root/assets/logo.png').readAsBytesSync(),
   );
   if (source == null) {
     stderr.writeln('Could not decode assets/logo.png');
