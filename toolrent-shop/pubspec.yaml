@@ -71,4 +71,4 @@ flutter:
     # Approved logo (white tools on #0361EB), base64 so the repo
     # stays text-only; decoded at runtime, and tool/
     # generate_icons.dart builds the launcher icons from it.
-    - assets/logo.png.b64
+    - assets/logo.png

@@ -1,0 +1,48 @@
+{
+  "project_info": {
+    "project_number": "929688557539",
+    "project_id": "toolrent-pro",
+    "storage_bucket": "toolrent-pro.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:929688557539:android:1990c6d068dc02b03772d6",
+        "android_client_info": {
+          "package_name": "com.toolrent.shop"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAg8xpES8g9_kIBe2dd8FfoRsE4RyZvXYA"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:929688557539:android:b93c2136d3d4c5873772d6",
+        "android_client_info": {
+          "package_name": "com.toolrent.toolrent_admin"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAg8xpES8g9_kIBe2dd8FfoRsE4RyZvXYA"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
