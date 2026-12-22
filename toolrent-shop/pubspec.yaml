@@ -1,0 +1,33 @@
+name: toolrent_shop
+description: ToolRent Shop Application
+publish_to: 'none'
+version: 1.0.0+1
+
+environment:
+  sdk: ^3.11.0
+  flutter: '>=3.41.0'
+
+# Versions match toolrent-admin exactly (Dart 3.11 / Flutter 3.41).
+dependencies:
+  flutter:
+    sdk: flutter
+
+  # State Management - capped below 3.4.0 (needs Dart 3.12).
+  flutter_riverpod: '>=3.3.2 <3.4.0'
+
+  # Utilities
+  shared_preferences: ^2.5.6
+
+  # Firebase (project: toolrent-pro) - 4.x/6.x/6.x line is the
+  # latest compatible with Dart 3.11; upgrade together with admin.
+  firebase_core: ^4.15.2
+  firebase_auth: ^6.7.1
+  cloud_firestore: ^6.10.2
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+
+flutter:
+  uses-material-design: true
