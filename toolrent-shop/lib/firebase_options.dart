@@ -22,9 +22,9 @@ class DefaultFirebaseOptions {
   }
 
   static const FirebaseOptions android = FirebaseOptions(
-    apiKey: 'PLACEHOLDER-run-flutterfire-configure',
-    appId: '1:000000000000:android:placeholder',
-    messagingSenderId: '000000000000',
+    apiKey: 'AIzaSyAg8xpES8g9_kIBe2dd8FfoRsE4RyZvXYA',
+    appId: '1:929688557539:android:1990c6d068dc02b03772d6',
+    messagingSenderId: '929688557539',
     projectId: 'toolrent-pro',
     storageBucket: 'toolrent-pro.firebasestorage.app',
   );
