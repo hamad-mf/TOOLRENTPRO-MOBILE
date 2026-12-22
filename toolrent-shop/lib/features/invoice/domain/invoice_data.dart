@@ -6,8 +6,8 @@ import '../../rentals/domain/rental_logic.dart';
 /// Pure invoice content builder. The PDF renderer only lays this
 /// out, so every number/line is unit-tested without the pdf package.
 ///
-/// Amounts use "Rs." — the pdf package's built-in Helvetica has no
-/// ₹ glyph and would render a blank box.
+/// Amounts use the ₹ glyph — the invoice PDF embeds subsetted
+/// Noto Sans (see invoice_pdf.dart), so Unicode renders correctly.
 class InvoiceLine {
   const InvoiceLine(this.label, this.value, {this.bold = false});
 
@@ -46,8 +46,8 @@ class InvoiceData {
   final List<String> footerLines;
 }
 
-/// "Rs. 1,00,000" Indian grouping, paise only when non-zero.
-String formatRs(num amount) {
+/// "₹1,00,000" Indian grouping, paise only when non-zero.
+String formatInvoiceAmount(num amount) {
   final negative = amount < 0;
   final absolute = amount.abs();
   final rupees = absolute.floor();
@@ -68,7 +68,7 @@ String formatRs(num amount) {
     grouped = '${parts.join(',')},$lastThree';
   }
   final paisePart = paise == 0 ? '' : '.${paise.toString().padLeft(2, '0')}';
-  return '${negative ? '-' : ''}Rs. $grouped$paisePart';
+  return '${negative ? '-' : ''}₹$grouped$paisePart';
 }
 
 /// Whether the Generate Invoice action shows: pdfInvoicing feature
@@ -123,20 +123,24 @@ InvoiceData buildInvoice({
     ],
     chargeLines: [
       InvoiceLine(
-        'Daily rate (${formatRs(rental.dailyRate)} x $days day(s))',
-        formatRs(baseCharge),
+        'Daily rate (${formatInvoiceAmount(rental.dailyRate)} x $days day(s))',
+        formatInvoiceAmount(baseCharge),
       ),
       if (rental.discount > 0)
-        InvoiceLine('Discount', '-${formatRs(rental.discount)}'),
+        InvoiceLine('Discount', '-${formatInvoiceAmount(rental.discount)}'),
       if (rental.otherCharges > 0)
-        InvoiceLine('Other charges', formatRs(rental.otherCharges)),
+        InvoiceLine('Other charges', formatInvoiceAmount(rental.otherCharges)),
       InvoiceLine(
         isEstimate ? 'Estimated total' : 'Total charge',
-        formatRs(rental.totalCharge),
+        formatInvoiceAmount(rental.totalCharge),
         bold: true,
       ),
-      InvoiceLine('Paid', formatRs(rental.amountPaid)),
-      InvoiceLine('Balance due', formatRs(rental.balanceDue), bold: true),
+      InvoiceLine('Paid', formatInvoiceAmount(rental.amountPaid)),
+      InvoiceLine(
+        'Balance due',
+        formatInvoiceAmount(rental.balanceDue),
+        bold: true,
+      ),
     ],
     paymentLines: [
       for (final payment in rental.payments)
@@ -144,7 +148,7 @@ InvoiceData buildInvoice({
           '${formatRentalDate(payment.at)}'
           '${payment.note.trim().isEmpty ? '' : ' - ${payment.note.trim()}'}'
           '${payment.by.trim().isEmpty ? '' : ' (by ${payment.by.trim()})'}',
-          formatRs(payment.amount),
+          formatInvoiceAmount(payment.amount),
         ),
     ],
     footerLines: [

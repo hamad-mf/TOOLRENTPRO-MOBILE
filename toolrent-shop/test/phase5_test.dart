@@ -91,7 +91,7 @@ Rental rental({
 );
 
 final rentals = [
-  // Hamad's Phase 4b test shape: 3 days x Rs.250 = 750, 50 advance.
+  // Hamad's Phase 4b test shape: 3 days x ₹250 = 750, 50 advance.
   rental(
     payments: [
       RentalPayment(
@@ -298,8 +298,8 @@ void main() {
       final charges = {
         for (final line in invoice.chargeLines) line.label: line.value,
       };
-      expect(charges.values, contains('Rs. 750'));
-      expect(charges['Balance due'], 'Rs. 0');
+      expect(charges.values, contains('₹750'));
+      expect(charges['Balance due'], '₹0');
       expect(invoice.paymentLines.length, 2);
       expect(invoice.footerLines.join(), contains('support@toolrent.com'));
     });
@@ -315,11 +315,37 @@ void main() {
       expect(invoice.isEstimate, isTrue);
     });
 
-    test('Rs. formatting uses Indian grouping', () {
-      expect(formatRs(750), 'Rs. 750');
-      expect(formatRs(100000), 'Rs. 1,00,000');
-      expect(formatRs(1234.5), 'Rs. 1,234.50');
-      expect(formatRs(0), 'Rs. 0');
+    test('₹ formatting uses Indian grouping', () {
+      expect(formatInvoiceAmount(750), '₹750');
+      expect(formatInvoiceAmount(100000), '₹1,00,000');
+      expect(formatInvoiceAmount(1234.5), '₹1,234.50');
+      expect(formatInvoiceAmount(0), '₹0');
+    });
+
+    test('PDF renders ₹, •, — and Malayalam without crashing', () async {
+      TestWidgetsFlutterBinding.ensureInitialized();
+      const invoice = InvoiceData(
+        shopName: 'കേരള ടൂൾസ് • Rentals — Kochi',
+        systemName: 'ToolRent',
+        title: 'Rental Invoice',
+        isEstimate: false,
+        fileName: 'invoice-000007.pdf',
+        metaLines: [InvoiceLine('Invoice #', '000007', bold: true)],
+        customerLines: [
+          InvoiceLine('Customer', 'അനീഷ് കുമാർ', bold: true),
+          InvoiceLine('Phone', '+91 98765 43210'),
+        ],
+        toolLines: [InvoiceLine('Tool', 'ഡ്രിൽ മെഷീൻ — Bosch • 13mm')],
+        chargeLines: [
+          InvoiceLine('Total charge', '₹750', bold: true),
+          InvoiceLine('Balance due', '₹0', bold: true),
+        ],
+        paymentLines: [],
+        footerLines: ['Thank you — visit again • ₹'],
+      );
+      final bytes = await buildInvoicePdf(invoice);
+      expect(bytes.length, greaterThan(2000));
+      expect(String.fromCharCodes(bytes.take(4)), '%PDF');
     });
 
     test('PDF bytes generate with %PDF header', () async {
