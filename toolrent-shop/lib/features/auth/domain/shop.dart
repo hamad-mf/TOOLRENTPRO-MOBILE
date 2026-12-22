@@ -1,0 +1,73 @@
+/// Optional feature modules enabled per shop by the Super Admin.
+/// Firestore stores the [label] strings in `shops/{id}.features`
+/// (see toolrent-admin ShopFeature) — keep these in sync.
+enum ShopFeature {
+  categories('Categories'),
+  toolsInventory('Tools Inventory'),
+  customers('Customers'),
+  rentals('Rentals & Returns'),
+  reports('Reports'),
+  pdfInvoicing('PDF Invoicing'),
+  qrCodes('QR Codes');
+
+  const ShopFeature(this.label);
+
+  final String label;
+
+  static ShopFeature? fromLabel(String value) {
+    for (final feature in ShopFeature.values) {
+      if (feature.label == value) return feature;
+    }
+    return null;
+  }
+}
+
+/// The signed-in user's shop. Mirrors `shops/{shopId}`.
+class Shop {
+  final String id;
+  final String name;
+  final String slug;
+  final String systemName;
+  final int maxUsers;
+  final int maxTools;
+  final bool active;
+  final List<ShopFeature> features;
+  final int currentUsersCount;
+  final int currentToolsCount;
+
+  const Shop({
+    required this.id,
+    required this.name,
+    required this.slug,
+    required this.systemName,
+    required this.maxUsers,
+    required this.maxTools,
+    required this.active,
+    required this.features,
+    required this.currentUsersCount,
+    required this.currentToolsCount,
+  });
+
+  bool hasFeature(ShopFeature feature) => features.contains(feature);
+
+  String get displayName => systemName.trim().isNotEmpty ? systemName : name;
+
+  factory Shop.fromMap(String id, Map<String, dynamic> map) {
+    final rawFeatures = (map['features'] as List<dynamic>? ?? const []);
+    return Shop(
+      id: id,
+      name: map['name'] as String? ?? '',
+      slug: map['slug'] as String? ?? '',
+      systemName: map['systemName'] as String? ?? '',
+      maxUsers: (map['maxUsers'] as num?)?.toInt() ?? 1,
+      maxTools: (map['maxTools'] as num?)?.toInt() ?? 1,
+      active: map['active'] as bool? ?? true,
+      features: rawFeatures
+          .map((value) => ShopFeature.fromLabel(value.toString()))
+          .whereType<ShopFeature>()
+          .toList(),
+      currentUsersCount: (map['currentUsersCount'] as num?)?.toInt() ?? 0,
+      currentToolsCount: (map['currentToolsCount'] as num?)?.toInt() ?? 0,
+    );
+  }
+}

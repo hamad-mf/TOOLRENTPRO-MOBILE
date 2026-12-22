@@ -1,0 +1,99 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import 'core/theme/app_theme.dart';
+import 'features/auth/domain/gate_logic.dart';
+import 'features/auth/domain/session.dart';
+import 'features/auth/presentation/providers/auth_provider.dart';
+import 'features/auth/presentation/screens/access_denied_screen.dart';
+import 'features/auth/presentation/screens/login_screen.dart';
+import 'features/dashboard/presentation/screens/main_shell.dart';
+import 'shared/providers/theme_provider.dart';
+
+class ToolRentShopApp extends ConsumerWidget {
+  const ToolRentShopApp({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final themeMode = ref.watch(themeNotifierProvider);
+    return MaterialApp(
+      title: 'ToolRent',
+      debugShowCheckedModeBanner: false,
+      theme: AppTheme.lightTheme,
+      darkTheme: AppTheme.darkTheme,
+      themeMode: themeMode,
+      home: const AuthGate(),
+    );
+  }
+}
+
+/// Route guard: signed out -> login; profile/shop problems ->
+/// access denied with reason; admitted shop user -> shell.
+/// Maintenance mode shows a dashboard banner, never blocks.
+class AuthGate extends ConsumerWidget {
+  const AuthGate({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final authState = ref.watch(authStateProvider);
+    return authState.when(
+      loading: () => const _SplashScreen(),
+      error: (error, _) => AccessDeniedScreen(
+        reason: 'Could not check your sign-in session: $error',
+      ),
+      data: (user) {
+        if (user == null) return const LoginScreen();
+
+        final settings =
+            ref.watch(platformSettingsProvider).value ??
+            PlatformSettings.defaults;
+        final profileState = ref.watch(currentProfileProvider);
+        return profileState.when(
+          loading: () => const _SplashScreen(),
+          error: (error, _) => AccessDeniedScreen(
+            reason: 'Could not load your profile. ($error)',
+          ),
+          data: (profile) {
+            final denial = profileDenialReason(profile);
+            if (denial != null) return AccessDeniedScreen(reason: denial);
+
+            final shopState = ref.watch(currentShopProvider);
+            return shopState.when(
+              loading: () => const _SplashScreen(),
+              // Rules hide a suspended shop from its members, so a
+              // load error here usually means suspension.
+              error: (_, _) => AccessDeniedScreen(
+                reason: shopUnavailableReason(settings.supportEmail),
+              ),
+              data: (shop) {
+                final shopDenial = shopDenialReason(
+                  shop,
+                  supportEmail: settings.supportEmail,
+                );
+                if (shopDenial != null) {
+                  return AccessDeniedScreen(reason: shopDenial);
+                }
+                return MainShell(
+                  session: ShopSession(
+                    user: profile!,
+                    shop: shop!,
+                    settings: settings,
+                  ),
+                );
+              },
+            );
+          },
+        );
+      },
+    );
+  }
+}
+
+class _SplashScreen extends StatelessWidget {
+  const _SplashScreen();
+
+  @override
+  Widget build(BuildContext context) {
+    return const Scaffold(body: Center(child: CircularProgressIndicator()));
+  }
+}
