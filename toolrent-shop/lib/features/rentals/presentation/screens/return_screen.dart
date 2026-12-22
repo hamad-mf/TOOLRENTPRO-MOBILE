@@ -12,7 +12,7 @@ import '../providers/rental_provider.dart';
 
 /// Return flow: return date/time, other charges (damage etc.),
 /// amount collected now, tool next status + condition, with a live
-/// bill summary before confirming. Deposit is shown as held
+/// bill summary before confirming.
 /// separately (refundable, not auto-applied).
 class ReturnScreen extends ConsumerStatefulWidget {
   const ReturnScreen({super.key, required this.session, required this.rental});
@@ -275,14 +275,6 @@ class _ReturnScreenState extends ConsumerState<ReturnScreen> {
                         'Excess paid — refund customer',
                         formatRupees(bill.excessPaid),
                       ),
-                    if (_rental.deposit > 0) ...[
-                      const Divider(),
-                      _row(
-                        context,
-                        'Deposit held (refund separately)',
-                        formatRupees(_rental.deposit),
-                      ),
-                    ],
                   ],
                 ),
               ),

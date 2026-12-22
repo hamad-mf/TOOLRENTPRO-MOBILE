@@ -40,7 +40,6 @@ class CheckoutScreen extends ConsumerStatefulWidget {
 class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
   final _formKey = GlobalKey<FormState>();
   final _rate = TextEditingController();
-  final _deposit = TextEditingController();
   final _advance = TextEditingController();
   final _discount = TextEditingController();
   final _notes = TextEditingController();
@@ -66,7 +65,7 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
     _dueAt = DateTime(now.year, now.month, now.day + 1, 23, 59);
     _tool = widget.initialTool;
     if (_tool != null) _rate.text = _moneyText(_tool!.dailyRate);
-    for (final controller in [_rate, _deposit, _advance, _discount]) {
+    for (final controller in [_rate, _advance, _discount]) {
       controller.addListener(() => setState(() {}));
     }
   }
@@ -74,7 +73,6 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
   @override
   void dispose() {
     _rate.dispose();
-    _deposit.dispose();
     _advance.dispose();
     _discount.dispose();
     _notes.dispose();
@@ -128,7 +126,6 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
       startAt: _startAt,
       dueAt: _dueAt,
       status: _isBooking ? RentalStatus.booked : RentalStatus.active,
-      deposit: parseMoney(_deposit.text) ?? 0,
       discount: canGiveDiscount(widget.session.role)
           ? (parseMoney(_discount.text) ?? 0)
           : 0,
@@ -260,37 +257,17 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
               },
             ),
             const SizedBox(height: 16),
-            Row(
-              children: [
-                Expanded(
-                  child: TextFormField(
-                    controller: _deposit,
-                    decoration: const InputDecoration(
-                      labelText: 'Deposit (₹)',
-                      prefixText: '₹ ',
-                      helperText: 'Refundable',
-                    ),
-                    keyboardType: const TextInputType.numberWithOptions(
-                      decimal: true,
-                    ),
-                    validator: (v) => validateMoneyField(v, label: 'deposit'),
-                  ),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: TextFormField(
-                    controller: _advance,
-                    decoration: const InputDecoration(
-                      labelText: 'Advance paid (₹)',
-                      prefixText: '₹ ',
-                    ),
-                    keyboardType: const TextInputType.numberWithOptions(
-                      decimal: true,
-                    ),
-                    validator: (v) => validateMoneyField(v, label: 'advance'),
-                  ),
-                ),
-              ],
+            TextFormField(
+              controller: _advance,
+              decoration: const InputDecoration(
+                labelText: 'Advance paid (₹)',
+                prefixText: '₹ ',
+                helperText: 'Adjusted in the final bill at return',
+              ),
+              keyboardType: const TextInputType.numberWithOptions(
+                decimal: true,
+              ),
+              validator: (v) => validateMoneyField(v, label: 'advance'),
             ),
             if (canDiscount) ...[
               const SizedBox(height: 16),
@@ -364,8 +341,8 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
                       const SizedBox(height: 4),
                       Text(
                         'Final charge is calculated on return by '
-                        'actual days. Deposit is refundable and '
-                        'held separately.',
+                        'actual days. Advance is adjusted in the '
+                        'final bill.',
                         style: theme.textTheme.bodySmall,
                       ),
                     ],

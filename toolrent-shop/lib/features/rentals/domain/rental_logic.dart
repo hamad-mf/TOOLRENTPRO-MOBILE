@@ -11,8 +11,8 @@ import 'rental.dart';
 ///   minimum 1 (same-day return bills 1 day; today→tomorrow = 1).
 /// - Charge = days × daily rate − discount + other charges,
 ///   never below ₹0. All amounts rounded to 2dp (paise).
-/// - Deposit is refundable and held separately — shown on the bill,
-///   never auto-applied to the balance.
+/// - Only Advance is collected up front (Phase 5: deposit removed
+///   at Hamad's request — one money field at the counter).
 /// - Balance = charge − amount paid, never below ₹0; collecting
 ///   more than the balance is blocked (overpay guard).
 

@@ -4,6 +4,58 @@ Shop-owner/staff app for ToolRent Pro. Package `com.toolrent.shop`,
 Android only for now. Same Firebase project as the Admin app
 (`toolrent-pro`), same design/theme, Riverpod + Material 3.
 
+## Phase 5 (reports + PDF invoice + My Shop, deposit removed)
+
+- **Deposit removed (Hamad, 2026-12-22)**: checkout/detail/return
+  no longer have a deposit field — only **Advance**, adjusted in
+  the final bill. The app stops writing `deposit`; old rental
+  documents keep the field and it is ignored.
+- **Reports** (More → Reports; feature `Reports`; owner + manager
+  only): period selector Today / 7 days / 30 days / This month.
+  Collected (payments by payment date), Billed (returned rentals'
+  total), rentals started, returns, active now, overdue now,
+  pending balance total, utilization % (rented/total tools),
+  30-day collected bar chart, top 5 tools + customers, overdue
+  list and pending balances (tap → rental detail). Computed
+  client-side from the live rentals/tools streams; no new data.
+- **PDF invoice** (feature `PDF Invoicing`; OFF hides the buttons):
+  rental detail → **Share Invoice** (system share sheet, e.g.
+  WhatsApp) or **Print / Save PDF**. Returned rentals get a
+  "Rental Invoice"; active/booked get a clearly labelled
+  "Rental Estimate". Shop name/system name, invoice #, customer,
+  tool/serial, dates, billed days, rate/discount/other charges,
+  total/paid/balance, payments list, support footer. File name
+  `invoice-000001.pdf`. Amounts print as **Rs.** (the pdf
+  package's built-in font has no ₹ glyph). Packages pinned for
+  Dart 3.11: `pdf >=3.11.0 <3.13.0` (resolves 3.12.0) and
+  `printing >=5.13.0 <5.15.0` (resolves 5.14.3), plus an
+  `image <4.11.0` override (image 4.11 needs a newer `archive`
+  than pdf 3.12 allows and fails to compile).
+- **My Shop** (More → My Shop; all roles, read-only): shop
+  name/slug/system name/status, users + tools usage vs limits
+  with progress bars, every feature chip on/off, your account +
+  role, support email (tap to mail), app version, maintenance
+  banner when ON. Limits/features change only from the Admin app.
+- No Firestore rules or server change.
+
+### Phase 5 test checklist (Hamad)
+
+1. Merge the PR, `git pull` at the repo root.
+2. Admin app: **Reports** and **PDF Invoicing** features ON for
+   the test shop.
+3. `cd toolrent-shop`, `flutter pub get`, `flutter run`, log in
+   as test shop admin.
+4. More → Reports: with the Phase 4b test rental, 30 days should
+   show Collected ₹750 (₹50 advance + ₹700 at return) and Billed
+   ₹750; switch Today/7 days/This month and sanity-check.
+5. Rentals → open the returned rental → **Share Invoice** → send
+   to yourself on WhatsApp; check shop name, #000001, 3 days,
+   Rs. 750 total, Rs. 0 balance. Try **Print / Save PDF** too.
+6. More → My Shop: usage counts, feature chips, support email.
+7. New checkout: confirm there is **no Deposit field**, only
+   Advance. Counter staff: no Reports entry; floor staff: no
+   Reports, no invoice buttons.
+
 ## Phase 4b (rentals & returns + customer simplification)
 
 - **Customer simplification (Hamad, 2026-12-22)**: ID proof is
@@ -31,8 +83,8 @@ Android only for now. Same Firebase project as the Admin app
 - **Money rules**: billed days = calendar days between start and
   end dates, minimum 1 (same-day return = 1 day, today→tomorrow =
   1). Charge = days × rate − discount + other charges, floor ₹0,
-  rounded to paise. Deposit is refundable, held separately, shown
-  on the bill, never auto-applied. Balance = charge − paid,
+  rounded to paise. (Deposit was removed in Phase 5 — advance
+  only.) Balance = charge − paid,
   floor ₹0; collecting more than the balance is blocked.
 - **Detail**: snapshots, dates, money summary, payments list,
   Call/WhatsApp customer. Actions by status/role: **Return Tool**
@@ -257,7 +309,7 @@ flutter run
   customers, active rentals) via Firestore count aggregation;
   new shops show honest zeros; floor staff get a tools-only view
 - Bottom navigation driven by per-shop feature switches + role
-- Reports/My Shop are labelled placeholders until Phase 5;
+- Reports/My Shop were placeholders until Phase 5 (now real);
   Staff landed in Phase 2, Tools in Phase 3a, Customers in
   Phase 4a, Rentals in Phase 4b
 

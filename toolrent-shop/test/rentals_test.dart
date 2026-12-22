@@ -75,7 +75,6 @@ Rental rental({
   startAt: startAt ?? DateTime(2026, 12, 21, 10),
   dueAt: dueAt ?? DateTime(2026, 12, 23, 23, 59),
   status: status,
-  deposit: 1000,
   advancePaid: amountPaid,
   totalCharge: totalCharge,
   amountPaid: amountPaid,
