@@ -4,6 +4,57 @@ Shop-owner/staff app for ToolRent Pro. Package `com.toolrent.shop`,
 Android only for now. Same Firebase project as the Admin app
 (`toolrent-pro`), same design/theme, Riverpod + Material 3.
 
+## Phase 4a (customers)
+
+- **Customers** (Customers tab, feature `Customers`; floor staff
+  never see it): live list with avatar initials, phone, email,
+  Active/Inactive badge and masked ID chip; search by
+  name/phone/email, All/Active/Inactive filters, count header.
+- **Add/edit** (owner/manager/counter staff): name*, phone*
+  (Indian mobile, `+91`/spaces accepted, stored normalized),
+  email (optional, validated), address, ID type
+  (Aadhaar/PAN/Driving Licence/Voter ID/Passport/Other/None) +
+  ID number, internal notes, active toggle. A phone already
+  registered in the shop is blocked with the existing
+  customer's name.
+- **Detail**: Call / WhatsApp / copy-phone actions, masked ID
+  (last 4 only; full number only in the edit form), member
+  since, notes, total rentals + outstanding, and rental
+  history from a live `rentals where customerId ==` query —
+  honestly empty until Phase 4b writes rentals.
+- **Delete** (owner/manager only, counter staff deactivate
+  instead): blocked when rental history exists, with a
+  deactivate suggestion. Deactivate/activate is one tap.
+- Data: `shops/{shopId}/customers` with `phoneNormalized` for
+  duplicate checks. No rules change needed (subcollection
+  member access already published) and no server change.
+
+### Phase 4a test checklist (Hamad)
+
+```
+git pull
+cd toolrent-shop
+flutter pub get
+flutter run
+```
+
+1. Make sure the **Customers** feature is ON for your test shop
+   (Admin app → shop → features). Login as test shop admin.
+2. Customers tab → Add Customer: name + phone `98765 43210`,
+   pick Aadhaar + a number, Save. List shows the customer with
+   ID masked (`•••• 9012` style), count header updates.
+3. Add another customer with the same phone in `+91` format —
+   blocked, message names the first customer.
+4. Open the customer → Call opens the dialer, WhatsApp opens
+   the chat, copy icon copies the number. Rental history says
+   "No rentals yet" (Phase 4b).
+5. Edit the phone, deactivate → badge flips to Inactive and
+   the Inactive filter finds them; activate again.
+6. Search by partial phone digits. Delete a customer with no
+   rentals — gone from the list.
+7. Login as floor staff: no Customers tab. As counter staff:
+   can add/edit/deactivate, no Delete button.
+
 ## Phase 3a (categories + tools + tool photos)
 
 - **Categories** (More → Categories, feature `Categories`): live list
@@ -119,9 +170,9 @@ flutter run
   customers, active rentals) via Firestore count aggregation;
   new shops show honest zeros; floor staff get a tools-only view
 - Bottom navigation driven by per-shop feature switches + role
-- Tools/Customers/Rentals/Reports/My Shop are labelled
-  placeholders until their phases (3 tools, 4 rentals,
-  5 reports/PDF); Staff landed in Phase 2
+- Rentals/Reports/My Shop are labelled placeholders until
+  their phases (4b rentals, 5 reports/PDF); Staff landed in
+  Phase 2, Tools in Phase 3a, Customers in Phase 4a
 
 ## One-time setup after merging (Hamad)
 
@@ -174,6 +225,8 @@ keys; staff management goes through the ToolRent server
 - `lib/features/auth/data/` — Firebase auth + Firestore streams
 - `lib/features/dashboard/` — shell, dashboard, More, placeholders
 - `lib/features/staff/` — staff list/form + ToolRent server client
+- `lib/features/inventory/` — categories, tools, photo upload
+- `lib/features/customers/` — customer list/form/detail
 - Feature labels in Firestore (`Tools Inventory`, `Rentals &
   Returns`, …) must stay in sync with toolrent-admin ShopFeature.
 - Currency is ₹ (`lib/core/utils/currency.dart`).

@@ -21,6 +21,9 @@ dependencies:
   # Tool photos (gallery/camera). 1.1.x line resolves on Dart 3.11;
   # pickImage resizes to max 1280px / quality 75 before upload.
   image_picker: ^1.1.2
+  # Tap-to-call / WhatsApp from customer detail. 6.3.x line
+  # resolves on Dart 3.11 / Flutter 3.41.
+  url_launcher: ^6.3.2
 
   # Firebase (project: toolrent-pro) - 4.x/6.x/6.x line is the
   # latest compatible with Dart 3.11; upgrade together with admin.
