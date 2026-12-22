@@ -148,6 +148,69 @@ function authorizeTarget(caller, target) {
   return { ok: true };
 }
 
+/** Roles allowed to upload tool photos (any active shop member). */
+const SHOP_MEMBER_ROLES = ['shop-admin', 'manager', 'counter-staff', 'floor-staff'];
+
+const MAX_IMAGE_BYTES = 4 * 1024 * 1024; // 4 MB decoded
+
+/** Detect jpeg/png/webp from magic bytes. Returns type or null. */
+function detectImageType(buf) {
+  if (!Buffer.isBuffer(buf) || buf.length < 12) return null;
+  if (buf[0] === 0xff && buf[1] === 0xd8 && buf[2] === 0xff) return 'jpeg';
+  if (
+    buf[0] === 0x89 && buf[1] === 0x50 && buf[2] === 0x4e && buf[3] === 0x47 &&
+    buf[4] === 0x0d && buf[5] === 0x0a && buf[6] === 0x1a && buf[7] === 0x0a
+  ) return 'png';
+  if (
+    buf.toString('ascii', 0, 4) === 'RIFF' &&
+    buf.toString('ascii', 8, 12) === 'WEBP'
+  ) return 'webp';
+  return null;
+}
+
+/**
+ * Validate POST /upload/image body { imageBase64, name? }.
+ * Accepts a raw base64 string or a data: URL. Returns
+ * { value: { imageBase64, name, imageType, byteLength } } or
+ * { error, message }.
+ */
+function validateUploadInput(body) {
+  if (!isPlainObject(body)) {
+    return { error: 'invalid-body', message: 'Request body must be a JSON object.' };
+  }
+  let imageBase64 = typeof body.imageBase64 === 'string' ? body.imageBase64.trim() : '';
+  const dataUrl = /^data:image\/(?:jpeg|png|webp);base64,(.+)$/is.exec(imageBase64);
+  if (dataUrl) imageBase64 = dataUrl[1].replace(/\s/g, '');
+  if (!imageBase64) {
+    return { error: 'invalid-image', message: 'imageBase64 is required.' };
+  }
+  // Strict base64: alphabet + padding, length multiple of 4.
+  if (!/^[A-Za-z0-9+/]+={0,2}$/.test(imageBase64) || imageBase64.length % 4 !== 0) {
+    return { error: 'invalid-image', message: 'imageBase64 is not valid base64.' };
+  }
+  // Reject oversize before decoding fully (base64 inflates by ~4/3).
+  if (imageBase64.length > Math.ceil(MAX_IMAGE_BYTES / 3) * 4 + 4) {
+    return { error: 'image-too-large', message: 'Image is too large (max 4 MB).' };
+  }
+  const buf = Buffer.from(imageBase64, 'base64');
+  if (buf.length === 0 || buf.length > MAX_IMAGE_BYTES) {
+    return { error: 'image-too-large', message: 'Image is too large (max 4 MB).' };
+  }
+  const imageType = detectImageType(buf);
+  if (!imageType) {
+    return { error: 'invalid-image', message: 'Only JPEG, PNG or WebP images are allowed.' };
+  }
+  let name = null;
+  if (body.name !== undefined && body.name !== null) {
+    if (typeof body.name !== 'string') {
+      return { error: 'invalid-name', message: 'name must be a string.' };
+    }
+    // Keep it filename-safe for ImgBB; never pass raw user text through.
+    name = body.name.trim().replace(/[^A-Za-z0-9 _-]/g, '').slice(0, 100).trim() || null;
+  }
+  return { value: { imageBase64, name, imageType, byteLength: buf.length } };
+}
+
 module.exports = {
   ROLES,
   SHOP_ASSIGNABLE_ROLES,
@@ -158,4 +221,8 @@ module.exports = {
   validatePatchInput,
   resolveCreateShopId,
   authorizeTarget,
+  SHOP_MEMBER_ROLES,
+  MAX_IMAGE_BYTES,
+  detectImageType,
+  validateUploadInput,
 };

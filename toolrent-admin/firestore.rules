@@ -63,7 +63,18 @@ service cloud.firestore {
       // Shop members may read their own shop (limits/features);
       // only super admins create/edit/suspend/delete shops.
       allow read: if isSuperAdmin() || isShopMember(shopId);
-      allow write: if isSuperAdmin();
+      allow create, delete: if isSuperAdmin();
+      // Super admins edit anything. Phase 3a: shop members may update
+      // ONLY currentToolsCount (+ updatedAt) on their own shop doc, so
+      // the Shop app can maintain the tool counter transactionally when
+      // tools are added/deleted. Limits, features and the active flag
+      // stay super-admin-only.
+      allow update: if isSuperAdmin()
+        || (isShopMember(shopId)
+            && request.resource.data.diff(resource.data).affectedKeys()
+                 .hasOnly(['currentToolsCount', 'updatedAt'])
+            && request.resource.data.currentToolsCount is int
+            && request.resource.data.currentToolsCount >= 0);
 
       // Shop data: tools, customers, rentals, … isolated per shop.
       match /{document=**} {

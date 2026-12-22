@@ -5,6 +5,7 @@ import '../../../../shared/providers/theme_provider.dart';
 import '../../../auth/domain/gate_logic.dart';
 import '../../../auth/domain/session.dart';
 import '../../../auth/domain/shop.dart';
+import '../../../inventory/presentation/screens/categories_screen.dart';
 import '../../../staff/presentation/screens/staff_screen.dart';
 
 /// More tab: staff (owner), reports, my shop, theme.
@@ -54,11 +55,16 @@ class MoreScreen extends ConsumerWidget {
                 const Divider(height: 1),
               ],
               if (shop.hasFeature(ShopFeature.categories)) ...[
-                const ListTile(
-                  leading: Icon(Icons.category_outlined),
-                  title: Text('Categories'),
-                  subtitle: Text('Tool categories — Phase 3'),
-                  trailing: Icon(Icons.chevron_right),
+                ListTile(
+                  leading: const Icon(Icons.category_outlined),
+                  title: const Text('Categories'),
+                  subtitle: const Text('Organize tools into categories'),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: () => Navigator.of(context).push(
+                    MaterialPageRoute(
+                      builder: (_) => CategoriesScreen(session: session),
+                    ),
+                  ),
                 ),
                 const Divider(height: 1),
               ],

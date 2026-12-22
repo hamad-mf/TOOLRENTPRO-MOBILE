@@ -4,6 +4,63 @@ Shop-owner/staff app for ToolRent Pro. Package `com.toolrent.shop`,
 Android only for now. Same Firebase project as the Admin app
 (`toolrent-pro`), same design/theme, Riverpod + Material 3.
 
+## Phase 3a (categories + tools + tool photos)
+
+- **Categories** (More → Categories, feature `Categories`): live list
+  with icon/color, slug and per-category tool count. Owner/manager
+  add/edit/delete; delete is blocked while tools use the category.
+- **Tools** (Tools tab, feature `Tools Inventory`): live list with
+  photo thumbnail, brand/model, serial, category, daily rate in ₹ and
+  status chip; search (name/serial/brand/model/category), status +
+  category filters, usage header `currentToolsCount / maxTools`
+  (Add disabled when full).
+- **Tool form** (owner/manager): name, daily rate ₹, brand, model,
+  serial, category dropdown, condition, status, and a photo from
+  gallery/camera (resized to max 1280px, quality 75).
+- **Tool detail**: photo, all fields, created/updated and
+  condition-updated-by/at. Quick actions by role: owner/manager
+  edit+delete, counter staff change status, floor staff update
+  condition.
+- **Photos via ImgBB through the ToolRent server**: the app sends the
+  photo to `POST /upload/image` on the server with the user's ID
+  token; the server validates it and uploads to ImgBB with a key
+  that lives only in Render env vars. The app never holds the ImgBB
+  key. QR tag generate/scan is Phase 3b, not included here.
+- `currentToolsCount` is maintained transactionally on tool
+  create/delete (maxTools enforced in the same transaction).
+
+### ⚠️ One-time setup for Phase 3a (Hamad)
+
+1. **ImgBB key**: create a free account at imgbb.com, get an API key
+   at api.imgbb.com (do not paste it in chat or commit it). Render
+   dashboard → `toolrent-server` → Environment → add
+   `IMGBB_API_KEY` = the key → Save (Render redeploys; if not,
+   Manual Deploy → Deploy latest commit).
+2. **Publish updated Firestore rules** (shop members may update only
+   `currentToolsCount` + `updatedAt` on their shop doc): Firebase
+   console → Firestore Database → Rules → paste the full contents of
+   `toolrent-admin/firestore.rules` → Publish. Without this, adding
+   or deleting a tool fails with permission denied.
+
+### Phase 3a test checklist (Hamad)
+
+```
+git pull
+cd toolrent-shop
+flutter pub get
+flutter run
+```
+
+1. Do the ImgBB key + rules steps above.
+2. Login as test shop admin → More → Categories → add a category
+   (pick icon/color). It appears with 0 tools.
+3. Tools tab → Add Tool → fill name + daily rate, pick the category,
+   add a photo from gallery → Save. Photo should load in the list,
+   usage count goes up by 1, category shows 1 tool.
+4. Open the tool → change status, update condition, edit the rate.
+5. Try deleting the category while the tool uses it — blocked.
+   Delete the tool — usage count goes back down.
+
 ## Phase 2 (staff management)
 
 - More → Staff (shop owner only): live staff list from Firestore

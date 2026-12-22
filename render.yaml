@@ -22,3 +22,7 @@ services:
       # Used only to email password-reset links via Identity Toolkit REST.
       - key: FIREBASE_WEB_API_KEY
         sync: false
+      # ImgBB API key for tool photo uploads (api.imgbb.com).
+      # Set in the Render dashboard — NEVER commit the key.
+      - key: IMGBB_API_KEY
+        sync: false

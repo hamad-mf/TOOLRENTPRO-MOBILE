@@ -35,34 +35,33 @@ function rateLimiter({ windowMs = 60_000, max = 60 } = {}) {
 }
 
 /**
- * Auth middleware for staff endpoints.
- * Verifies the Firebase ID token, loads users/{uid}, and requires an active
- * shop-admin (own shop, shop must be active) or super-admin caller.
+ * Load and verify the caller from the Bearer ID token.
+ * Returns the caller profile, or null after sending an error response.
+ * Shared by staff endpoints and image upload so auth rules stay identical.
+ * `callerResolver` is injectable for tests; production uses Firebase.
  */
-async function requireStaffManager(req, res, next) {
+async function defaultCallerResolver(req) {
   if (!fb.isConfigured()) {
-    return fail(res, 503, 'server-not-configured', 'Server is not configured yet (missing Firebase credentials).');
+    throw { status: 503, error: 'server-not-configured', message: 'Server is not configured yet (missing Firebase credentials).' };
   }
   const header = req.get('authorization') || '';
   const match = /^Bearer\s+(.+)$/i.exec(header);
   if (!match) {
-    return fail(res, 401, 'unauthenticated', 'Missing Bearer ID token.');
+    throw { status: 401, error: 'unauthenticated', message: 'Missing Bearer ID token.' };
   }
-
   let decoded;
   try {
     decoded = await fb.getAuth().verifyIdToken(match[1]);
   } catch {
-    return fail(res, 401, 'unauthenticated', 'Invalid or expired ID token.');
+    throw { status: 401, error: 'unauthenticated', message: 'Invalid or expired ID token.' };
   }
-
   const db = fb.getDb();
   const callerSnap = await db.collection('users').doc(decoded.uid).get();
   if (!callerSnap.exists) {
-    return fail(res, 403, 'forbidden', 'No user profile found for this account.');
+    throw { status: 403, error: 'forbidden', message: 'No user profile found for this account.' };
   }
   const profile = callerSnap.data();
-  const caller = {
+  return {
     uid: decoded.uid,
     email: profile.email || decoded.email || null,
     displayName: profile.displayName || null,
@@ -70,25 +69,71 @@ async function requireStaffManager(req, res, next) {
     shopId: profile.shopId || null,
     active: profile.active === true,
   };
+}
 
-  if (!caller.active) {
-    return fail(res, 403, 'account-inactive', 'Your account is inactive.');
+/** Require an active shop (for non-super-admin callers). Throws on failure. */
+async function requireActiveShop(caller, shopChecker) {
+  if (shopChecker) return shopChecker(caller);
+  if (!caller.shopId) {
+    throw { status: 403, error: 'forbidden', message: 'Your account is not assigned to a shop.' };
   }
-  if (caller.role !== 'shop-admin' && caller.role !== 'super-admin') {
-    return fail(res, 403, 'forbidden', 'Only shop owners and super admins can manage staff.');
+  const shopSnap = await fb.getDb().collection('shops').doc(caller.shopId).get();
+  if (!shopSnap.exists || shopSnap.data().active !== true) {
+    throw { status: 403, error: 'shop-suspended', message: 'Your shop is suspended. Contact support.' };
   }
-  if (caller.role === 'shop-admin') {
-    if (!caller.shopId) {
-      return fail(res, 403, 'forbidden', 'Your account is not assigned to a shop.');
-    }
-    const shopSnap = await db.collection('shops').doc(caller.shopId).get();
-    if (!shopSnap.exists || shopSnap.data().active !== true) {
-      return fail(res, 403, 'shop-suspended', 'Your shop is suspended. Contact support.');
-    }
-  }
+}
 
-  req.caller = caller;
-  return next();
+function authMiddleware(callerResolver, authorize) {
+  return async (req, res, next) => {
+    try {
+      const caller = await callerResolver(req);
+      if (!caller.active) {
+        return fail(res, 403, 'account-inactive', 'Your account is inactive.');
+      }
+      const denial = await authorize(caller);
+      if (denial) return fail(res, denial.status, denial.error, denial.message);
+      req.caller = caller;
+      return next();
+    } catch (err) {
+      if (err && typeof err.status === 'number' && err.error) {
+        return fail(res, err.status, err.error, err.message);
+      }
+      return handleThrown(res, err);
+    }
+  };
+}
+
+/** Staff endpoints: active shop-admin (own active shop) or super-admin. */
+function requireStaffManager(callerResolver, shopChecker) {
+  return authMiddleware(callerResolver, async (caller) => {
+    if (caller.role !== 'shop-admin' && caller.role !== 'super-admin') {
+      return { status: 403, error: 'forbidden', message: 'Only shop owners and super admins can manage staff.' };
+    }
+    if (caller.role === 'shop-admin') {
+      try {
+        await requireActiveShop(caller, shopChecker);
+      } catch (err) {
+        return err;
+      }
+    }
+    return null;
+  });
+}
+
+/** Image upload: any active shop member, or super-admin. */
+function requireShopMember(callerResolver, shopChecker) {
+  return authMiddleware(callerResolver, async (caller) => {
+    if (caller.role === 'super-admin') return null;
+    if (!logic.SHOP_MEMBER_ROLES.includes(caller.role)) {
+      return { status: 403, error: 'forbidden', message: 'Only shop staff can upload images.' };
+    }
+    try {
+      await requireActiveShop(caller, shopChecker);
+    } catch (err) {
+      return err;
+    }
+    return null;
+  });
 }
 
 async function loadTarget(db, uid) {
@@ -146,7 +191,13 @@ function handleThrown(res, err) {
   return fail(res, 500, 'internal', 'Something went wrong. Try again.');
 }
 
-function createApp() {
+function createApp(options = {}) {
+  const callerResolver = options.callerResolver || defaultCallerResolver;
+  const fetchImpl = options.fetchImpl || fetch;
+  const imgbbApiKey = options.imgbbApiKey !== undefined
+    ? options.imgbbApiKey
+    : process.env.IMGBB_API_KEY;
+  const imgbbUploadUrl = options.imgbbUploadUrl || 'https://api.imgbb.com/1/upload';
   const app = express();
   app.disable('x-powered-by');
   app.set('trust proxy', 1); // Render sits behind a proxy; needed for req.ip.
@@ -159,6 +210,56 @@ function createApp() {
     if (req.method === 'OPTIONS') return res.sendStatus(204);
     return next();
   });
+
+  // ---- Image upload (tool photos via ImgBB) ------------------------------
+  // Mounted before the global 16kb JSON parser: this route alone accepts
+  // a larger body (base64 photo). Auth runs before body parsing, and the
+  // ImgBB key stays in Render env vars — never in the app, never returned.
+  app.post(
+    '/upload/image',
+    rateLimiter({ windowMs: 60_000, max: 30 }),
+    requireShopMember(callerResolver, options.shopChecker),
+    express.json({ limit: '6mb' }),
+    async (req, res) => {
+      if (!imgbbApiKey) {
+        return fail(res, 503, 'image-upload-not-configured',
+          'Photo upload is not set up yet. Ask the platform owner to add the ImgBB key.');
+      }
+      const parsed = logic.validateUploadInput(req.body);
+      if (parsed.error) {
+        const status = parsed.error === 'image-too-large' ? 413 : 400;
+        return fail(res, status, parsed.error, parsed.message);
+      }
+      const { imageBase64, name } = parsed.value;
+      try {
+        const form = new URLSearchParams();
+        form.set('key', imgbbApiKey);
+        form.set('image', imageBase64);
+        if (name) form.set('name', name);
+        const upstream = await fetchImpl(imgbbUploadUrl, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+          body: form.toString(),
+        });
+        let payload = null;
+        try { payload = await upstream.json(); } catch { /* handled below */ }
+        const data = payload && payload.data;
+        if (!upstream.ok || !data || !data.url) {
+          // Never forward upstream bodies: they can echo request details.
+          console.error('[toolrent-server] ImgBB upload failed, status', upstream.status);
+          return fail(res, 502, 'image-upload-failed', 'Photo upload failed. Try again.');
+        }
+        return res.status(201).json({
+          url: data.url,
+          displayUrl: data.display_url || data.url,
+          thumbUrl: (data.thumb && data.thumb.url) || data.display_url || data.url,
+        });
+      } catch (err) {
+        console.error('[toolrent-server] ImgBB upload error:', err && err.code ? err.code : 'network');
+        return fail(res, 502, 'image-upload-failed', 'Photo upload failed. Check connection and try again.');
+      }
+    }
+  );
 
   app.use(express.json({ limit: '16kb' }));
 
@@ -179,7 +280,7 @@ function createApp() {
 
   const staff = express.Router();
   staff.use(rateLimiter({ windowMs: 60_000, max: 60 }));
-  staff.use(requireStaffManager);
+  staff.use(requireStaffManager(callerResolver, options.shopChecker));
 
   // ---- Create staff -------------------------------------------------------
   staff.post('/create', async (req, res) => {
