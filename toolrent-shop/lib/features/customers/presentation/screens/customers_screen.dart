@@ -219,16 +219,6 @@ class _CustomersScreenState extends ConsumerState<CustomersScreen> {
                                             : AppColors.error))
                                   .withValues(alpha: 0.15),
                         ),
-                        if (customer.hasId)
-                          Chip(
-                            label: Text(
-                              '${customer.idType.label} '
-                              '${maskIdNumber(customer.idNumber)}',
-                            ),
-                            visualDensity: VisualDensity.compact,
-                            materialTapTargetSize:
-                                MaterialTapTargetSize.shrinkWrap,
-                          ),
                       ],
                     ),
                   ],

@@ -4,24 +4,112 @@ Shop-owner/staff app for ToolRent Pro. Package `com.toolrent.shop`,
 Android only for now. Same Firebase project as the Admin app
 (`toolrent-pro`), same design/theme, Riverpod + Material 3.
 
+## Phase 4b (rentals & returns + customer simplification)
+
+- **Customer simplification (Hamad, 2026-12-22)**: ID proof is
+  removed completely — no ID type/number in form, list or detail,
+  and the app stops writing those fields (old documents keep them,
+  ignored). Customer = **name + mobile required**; email, address
+  and notes are optional. The dashboard Customers card is hidden
+  when the Customers feature is OFF.
+- **Rentals tab** (feature `Rentals & Returns`; floor staff never
+  see it): live list with Active / Overdue / Booked / Returned /
+  All filters, search by customer/tool/number/phone, summary
+  header (active, overdue, ₹ to collect), due + balance badges.
+  Overdue is derived (active + past due), never stored.
+- **Checkout**: pick an Available tool (search) and a customer
+  (search active customers, or **Add Customer popup — name +
+  mobile only**, duplicate-phone checked, auto-selected). The
+  popup and picker work **even when the Customers feature is OFF**
+  (the switch hides the Customers tab/register/history, not the
+  ability to rent). Start date today/past = active rental (tool →
+  Rented); future start = booking (tool → Reserved). Backdated
+  starts are allowed for forgotten entries. Daily rate prefilled
+  from the tool and editable, deposit, advance, discount
+  (owner/manager only — counter staff don't see the field), notes,
+  live estimate. Also reachable from tool detail → **Rent Out**.
+- **Money rules**: billed days = calendar days between start and
+  end dates, minimum 1 (same-day return = 1 day, today→tomorrow =
+  1). Charge = days × rate − discount + other charges, floor ₹0,
+  rounded to paise. Deposit is refundable, held separately, shown
+  on the bill, never auto-applied. Balance = charge − paid,
+  floor ₹0; collecting more than the balance is blocked.
+- **Detail**: snapshots, dates, money summary, payments list,
+  Call/WhatsApp customer. Actions by status/role: **Return Tool**
+  (active), **Check Out Booking** (booked → active; past due date
+  resets to tomorrow), **Cancel** (booking: owner/manager/counter;
+  active: owner/manager only; tool → Available), **Record
+  Payment** whenever a balance is open (partial allowed).
+- **Return**: date/time (now default, editable), other charges
+  (damage etc.), amount collected now (prefilled with the balance,
+  edit down for partial), tool next status Available/Maintenance
+  + condition, live bill summary before confirming.
+- **Data**: `shops/{shopId}/rentals` with customer/tool snapshots,
+  sequential `rentalNumber` (#000001) from a transactional counter
+  at `shops/{shopId}/counters/rentals`, embedded `payments[]`.
+  Checkout/return/cancel/payment are Firestore transactions (tool
+  availability re-verified — no double-rent). **No rules change
+  needed**: published rules already let shop members read/write
+  all shop subcollections. No server change.
+- Dashboard shows Recent Rentals (latest 5) + overdue badge;
+  customer detail history/totals/outstanding are computed live
+  from rentals.
+
+### Phase 4b test checklist (Hamad)
+
+```
+git pull
+cd toolrent-shop
+flutter pub get
+flutter run
+```
+
+1. Admin app: **Rentals & Returns** feature ON for the test shop
+   (Customers can stay ON for the first tests). Login as test
+   shop admin.
+2. Rentals tab → New Rental → pick an Available tool → pick an
+   existing customer → rate prefilled, add deposit + advance →
+   Rent Out Tool. Rental #000001 appears under Active; the tool
+   is now Rented in Tools; dashboard Recent Rentals shows it.
+3. New Rental again → pick another tool → customer picker →
+   **Add Customer (name + mobile)** → save: customer auto-selected
+   → rent out. Try the popup again with the same mobile — blocked,
+   naming the existing customer.
+4. Open rental #1 → Return Tool → same-day return bills **1 day**
+   in the bill summary → collect only part of the balance →
+   Confirm. Status Returned, balance badge remains; tool back to
+   Available. Open it again → Record Payment for the rest →
+   Paid. Try recording more than the balance — blocked.
+5. Overdue test: New Rental with **start date 3 days ago, due
+   yesterday** → it lands in Active + Overdue filter with an
+   "Overdue 1d" badge; dashboard shows the overdue badge.
+6. Booking: New Rental with **start date tomorrow** → Booked,
+   tool Reserved → open it → Check Out Booking → Active, tool
+   Rented. Make another booking and Cancel it → tool Available.
+7. Customers OFF test: Admin app → turn **Customers OFF** (keep
+   Rentals ON) → shop app: no Customers tab, no dashboard
+   Customers card, but checkout customer picker + add-customer
+   popup still work. Turn it back ON after.
+8. Roles: counter staff can checkout/return/record payment but
+   sees no Discount field and cannot cancel an active rental;
+   floor staff has no Rentals tab. Customer form/detail/list show
+   no ID fields anywhere.
+
 ## Phase 4a (customers)
 
 - **Customers** (Customers tab, feature `Customers`; floor staff
   never see it): live list with avatar initials, phone, email,
-  Active/Inactive badge and masked ID chip; search by
+  Active/Inactive badge; search by
   name/phone/email, All/Active/Inactive filters, count header.
 - **Add/edit** (owner/manager/counter staff): name*, phone*
   (Indian mobile, `+91`/spaces accepted, stored normalized),
-  email (optional, validated), address, ID type
-  (Aadhaar/PAN/Driving Licence/Voter ID/Passport/Other/None) +
-  ID number, internal notes, active toggle. A phone already
+  email (optional, validated), address, internal notes, active
+  toggle. (ID proof fields shipped in 4a were removed in 4b.) A phone already
   registered in the shop is blocked with the existing
   customer's name.
-- **Detail**: Call / WhatsApp / copy-phone actions, masked ID
-  (last 4 only; full number only in the edit form), member
-  since, notes, total rentals + outstanding, and rental
-  history from a live `rentals where customerId ==` query —
-  honestly empty until Phase 4b writes rentals.
+- **Detail**: Call / WhatsApp / copy-phone actions, member
+  since, notes, total rentals + outstanding, and live rental
+  history (real since Phase 4b).
 - **Delete** (owner/manager only, counter staff deactivate
   instead): blocked when rental history exists, with a
   deactivate suggestion. Deactivate/activate is one tap.
@@ -41,8 +129,7 @@ flutter run
 1. Make sure the **Customers** feature is ON for your test shop
    (Admin app → shop → features). Login as test shop admin.
 2. Customers tab → Add Customer: name + phone `98765 43210`,
-   pick Aadhaar + a number, Save. List shows the customer with
-   ID masked (`•••• 9012` style), count header updates.
+   Save. List shows the customer, count header updates.
 3. Add another customer with the same phone in `+91` format —
    blocked, message names the first customer.
 4. Open the customer → Call opens the dialer, WhatsApp opens
@@ -170,9 +257,9 @@ flutter run
   customers, active rentals) via Firestore count aggregation;
   new shops show honest zeros; floor staff get a tools-only view
 - Bottom navigation driven by per-shop feature switches + role
-- Rentals/Reports/My Shop are labelled placeholders until
-  their phases (4b rentals, 5 reports/PDF); Staff landed in
-  Phase 2, Tools in Phase 3a, Customers in Phase 4a
+- Reports/My Shop are labelled placeholders until Phase 5;
+  Staff landed in Phase 2, Tools in Phase 3a, Customers in
+  Phase 4a, Rentals in Phase 4b
 
 ## One-time setup after merging (Hamad)
 

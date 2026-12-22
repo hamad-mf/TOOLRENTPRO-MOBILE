@@ -13,6 +13,8 @@ import 'package:toolrent_shop/features/customers/presentation/providers/customer
 import 'package:toolrent_shop/features/customers/presentation/screens/customer_detail_screen.dart';
 import 'package:toolrent_shop/features/customers/presentation/screens/customer_form_screen.dart';
 import 'package:toolrent_shop/features/customers/presentation/screens/customers_screen.dart';
+import 'package:toolrent_shop/features/rentals/domain/rental.dart';
+import 'package:toolrent_shop/features/rentals/presentation/providers/rental_provider.dart';
 
 ShopSession session({String role = 'shop-admin'}) => ShopSession(
   user: AppUser(
@@ -46,8 +48,6 @@ final customers = [
     phoneNormalized: '9876543210',
     email: 'ramesh@example.com',
     address: 'MG Road, Thrissur, Kerala 680001',
-    idType: CustomerIdType.aadhaar,
-    idNumber: '1234 5678 9012',
     notes: 'Regular customer, pays on time',
     createdAt: DateTime(2026, 12, 1),
   ),
@@ -56,8 +56,6 @@ final customers = [
     name: 'A Very Long Customer Name For Overflow Testing',
     phone: '8765432109',
     phoneNormalized: '8765432109',
-    idType: CustomerIdType.drivingLicence,
-    idNumber: 'KL-08-2020-1234567',
     active: false,
   ),
   const Customer(
@@ -77,18 +75,13 @@ class FakeCustomerRepository implements CustomerRepository {
       Stream.value(customers);
 
   @override
-  Stream<List<CustomerRental>> watchCustomerRentals(
-    String shopId,
-    String customerId,
-  ) => Stream.value(const []);
-
-  @override
-  Future<void> createCustomer(
+  Future<String> createCustomer(
     String shopId,
     Customer customer, {
     required String createdBy,
   }) async {
     created = customer;
+    return 'new-customer-id';
   }
 
   @override
@@ -146,9 +139,7 @@ Future<void> pumpAt(
 List<dynamic> customerOverrides() => [
   customerRepositoryProvider.overrideWithValue(FakeCustomerRepository()),
   customersProvider.overrideWith((ref) => Stream.value(customers)),
-  customerRentalsProvider.overrideWith(
-    (ref, customerId) => Stream.value(const <CustomerRental>[]),
-  ),
+  rentalsProvider.overrideWith((ref) => Stream.value(const <Rental>[])),
 ];
 
 void main() {
@@ -224,14 +215,7 @@ void main() {
     });
   });
 
-  group('masking, duplicate, filter', () {
-    test('ID number masked to last 4', () {
-      expect(maskIdNumber('1234 5678 9012'), '•••• •••• 9012');
-      expect(maskIdNumber('KL-08-2020-1234567'), '•••• •••• 4567');
-      expect(maskIdNumber('1234'), '••••');
-      expect(maskIdNumber(''), '');
-    });
-
+  group('duplicate, filter', () {
     test('duplicate found by normalized phone, self excluded', () {
       final dup = findDuplicateByPhone(customers, '9876543210');
       expect(dup?.id, 'c1');
@@ -276,9 +260,8 @@ void main() {
         );
         expect(find.text('Ramesh Kumar'), findsOneWidget);
         expect(find.text('Customers 3 (2 active)'), findsOneWidget);
-        expect(find.textContaining('•••• 9012'), findsOneWidget);
-        // Full ID number must never show in the list.
-        expect(find.textContaining('1234 5678'), findsNothing);
+        // No ID proof anywhere (Hamad, 2026-12-22).
+        expect(find.textContaining('Aadhaar'), findsNothing);
         expect(tester.takeException(), isNull);
       });
 
@@ -308,7 +291,7 @@ void main() {
         expect(find.text('Ramesh Kumar'), findsOneWidget);
         expect(find.text('Call'), findsOneWidget);
         expect(find.text('WhatsApp'), findsOneWidget);
-        expect(find.textContaining('•••• 9012'), findsOneWidget);
+        expect(find.textContaining('Aadhaar'), findsNothing);
         await tester.drag(find.byType(ListView), const Offset(0, -600));
         await tester.pump();
         expect(find.text('Rental history'), findsOneWidget);

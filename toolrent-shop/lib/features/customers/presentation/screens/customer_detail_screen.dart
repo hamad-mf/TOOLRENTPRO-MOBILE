@@ -7,6 +7,11 @@ import '../../../../core/theme/app_colors.dart';
 import '../../../../core/utils/currency.dart';
 import '../../../../shared/widgets/feedback/empty_state.dart';
 import '../../../auth/domain/session.dart';
+import '../../../auth/domain/shop.dart';
+import '../../../rentals/domain/rental.dart';
+import '../../../rentals/domain/rental_logic.dart';
+import '../../../rentals/presentation/screens/rental_detail_screen.dart';
+import '../../../rentals/presentation/widgets/rental_card.dart';
 import '../../../inventory/domain/inventory_logic.dart'
     show formatInventoryDate;
 import '../../data/customer_repository.dart';
@@ -16,8 +21,9 @@ import '../providers/customer_provider.dart';
 import 'customer_form_screen.dart';
 
 /// Customer profile: contact actions (call / WhatsApp / copy),
-/// masked ID, notes, rental history (live query; fills in Phase 4b).
-/// Owner/manager/counter edit; owner/manager delete.
+/// notes, live rental history with totals/outstanding computed
+/// from rentals. Owner/manager/counter edit; owner/manager delete.
+/// No ID proof anywhere (Hamad, 2026-12-22).
 class CustomerDetailScreen extends ConsumerWidget {
   const CustomerDetailScreen({
     super.key,
@@ -68,11 +74,14 @@ class CustomerDetailScreen extends ConsumerWidget {
     final role = session.role;
     final rentalsState = ref.watch(customerRentalsProvider(customer.id));
     final rentals = rentalsState.value;
-    // Prefer live rental data; fall back to stored counters.
-    final totalRentals = rentals?.length ?? customer.totalRentals;
-    final outstanding =
-        rentals?.fold<double>(0, (sum, r) => sum + r.outstandingAmount) ??
-        customer.outstandingAmount;
+    // Totals computed live from rentals (cancelled excluded);
+    // stored counters are only a pre-4b fallback.
+    final totalRentals =
+        rentals?.where((r) => r.status != RentalStatus.cancelled).length ??
+        customer.totalRentals;
+    final outstanding = rentals != null
+        ? totalOutstanding(rentals)
+        : customer.outstandingAmount;
 
     return ListView(
       padding: const EdgeInsets.all(16),
@@ -208,14 +217,6 @@ class CustomerDetailScreen extends ConsumerWidget {
               ),
               _row(
                 context,
-                'ID',
-                customer.hasId
-                    ? '${customer.idType.label} '
-                          '${maskIdNumber(customer.idNumber)}'
-                    : '—',
-              ),
-              _row(
-                context,
                 'Member since',
                 formatInventoryDate(customer.createdAt),
                 last: customer.notes.isEmpty,
@@ -290,8 +291,10 @@ class CustomerDetailScreen extends ConsumerWidget {
 
   Widget _rentalHistory(
     BuildContext context,
-    AsyncValue<List<CustomerRental>> rentalsState,
+    AsyncValue<List<Rental>> rentalsState,
   ) {
+    final now = DateTime.now();
+    final rentalsEnabled = session.shop.hasFeature(ShopFeature.rentals);
     return rentalsState.when(
       skipLoadingOnReload: true,
       skipLoadingOnRefresh: true,
@@ -312,40 +315,28 @@ class CustomerDetailScreen extends ConsumerWidget {
             child: ListTile(
               leading: Icon(Icons.assignment_outlined),
               title: Text('No rentals yet'),
-              subtitle: Text(
-                'Rental history will appear here once rentals '
-                'start (Phase 4b).',
-              ),
+              subtitle: Text('Rentals for this customer will appear here.'),
             ),
           );
         }
-        return Card(
-          child: Column(
-            children: [
-              for (var i = 0; i < rentals.length; i++) ...[
-                ListTile(
-                  leading: const Icon(Icons.build_outlined),
-                  title: Text(
-                    rentals[i].toolName.isEmpty
-                        ? 'Rental'
-                        : rentals[i].toolName,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                  subtitle: Text(
-                    [
-                      if (rentals[i].status.isNotEmpty) rentals[i].status,
-                      formatInventoryDate(rentals[i].createdAt),
-                    ].join(' • '),
-                  ),
-                  trailing: rentals[i].amount > 0
-                      ? Text(formatRupees(rentals[i].amount))
-                      : null,
-                ),
-                if (i < rentals.length - 1) const Divider(height: 1),
-              ],
-            ],
-          ),
+        return Column(
+          children: [
+            for (final rental in rentals)
+              RentalCard(
+                rental: rental,
+                now: now,
+                onTap: rentalsEnabled
+                    ? () => Navigator.of(context).push(
+                        MaterialPageRoute(
+                          builder: (_) => RentalDetailScreen(
+                            session: session,
+                            rentalId: rental.id,
+                          ),
+                        ),
+                      )
+                    : null,
+              ),
+          ],
         );
       },
     );

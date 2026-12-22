@@ -7,9 +7,9 @@ import '../../../auth/domain/session.dart';
 import '../../../auth/presentation/providers/auth_provider.dart';
 import '../../../customers/presentation/screens/customers_screen.dart';
 import '../../../inventory/presentation/screens/tools_screen.dart';
+import '../../../rentals/presentation/screens/rentals_screen.dart';
 import 'dashboard_screen.dart';
 import 'more_screen.dart';
-import 'placeholder_screen.dart';
 
 /// Feature + role aware navigation shell.
 class MainShell extends ConsumerStatefulWidget {
@@ -113,11 +113,7 @@ class _MainShellState extends ConsumerState<MainShell> {
     ShopTab.dashboard => DashboardScreen(session: session),
     ShopTab.tools => ToolsScreen(session: session),
     ShopTab.customers => CustomersScreen(session: session),
-    ShopTab.rentals => const PlaceholderScreen(
-      icon: Icons.assignment_outlined,
-      title: 'Rentals & Returns',
-      phase: 'Phase 4',
-    ),
+    ShopTab.rentals => RentalsScreen(session: session),
     ShopTab.more => MoreScreen(session: session),
   };
 

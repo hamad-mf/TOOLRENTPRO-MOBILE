@@ -4,11 +4,18 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../shared/widgets/cards/metric_card.dart';
 import '../../../../shared/widgets/feedback/empty_state.dart';
 import '../../../auth/domain/session.dart';
+import '../../../auth/domain/shop.dart';
 import '../../../auth/presentation/providers/auth_provider.dart';
+import '../../../rentals/domain/rental_logic.dart';
+import '../../../rentals/presentation/providers/rental_provider.dart';
+import '../../../rentals/presentation/screens/rental_detail_screen.dart';
+import '../../../rentals/presentation/widgets/rental_card.dart';
 
 /// Shop dashboard. Counters come from live subcollection counts;
 /// a brand-new shop honestly shows zeros. Floor staff get a
 /// simplified tools-only view (no customers/rentals/money).
+/// Feature switches gate the Customers card and Recent Rentals:
+/// a switched-off module leaves no trace on the dashboard.
 class DashboardScreen extends ConsumerWidget {
   const DashboardScreen({super.key, required this.session});
 
@@ -64,12 +71,19 @@ class DashboardScreen extends ConsumerWidget {
           counts.when(
             skipLoadingOnReload: true,
             skipLoadingOnRefresh: true,
-            loading: () => const _MetricGrid(counts: null),
-            error: (_, _) => const _MetricGrid(counts: DashboardCounts()),
+            loading: () => _MetricGrid(
+              counts: null,
+              showCustomers: shop.hasFeature(ShopFeature.customers),
+            ),
+            error: (_, _) => _MetricGrid(
+              counts: const DashboardCounts(),
+              showCustomers: shop.hasFeature(ShopFeature.customers),
+            ),
             data: (data) => _MetricGrid(
               counts: data,
               floorStaff: session.isFloorStaff,
               fallbackTotalTools: shop.currentToolsCount,
+              showCustomers: shop.hasFeature(ShopFeature.customers),
             ),
           ),
           const SizedBox(height: 16),
@@ -91,33 +105,8 @@ class DashboardScreen extends ConsumerWidget {
                 ],
               ),
             ),
-          ] else ...[
-            Card(
-              child: Padding(
-                padding: const EdgeInsets.symmetric(vertical: 8),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-                      child: Text(
-                        'Recent Rentals',
-                        style: theme.textTheme.titleMedium?.copyWith(
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
-                    ),
-                    const EmptyState(
-                      icon: Icons.assignment_outlined,
-                      title: 'No rentals yet',
-                      message:
-                          'Rentals arrive in Phase 4. Your recent '
-                          'checkouts will appear here.',
-                    ),
-                  ],
-                ),
-              ),
-            ),
+          ] else if (shop.hasFeature(ShopFeature.rentals)) ...[
+            _RecentRentals(session: session),
           ],
         ],
       ),
@@ -130,11 +119,15 @@ class _MetricGrid extends StatelessWidget {
     required this.counts,
     this.floorStaff = false,
     this.fallbackTotalTools = 0,
+    this.showCustomers = true,
   });
 
   final DashboardCounts? counts;
   final bool floorStaff;
   final int fallbackTotalTools;
+
+  /// False when the Customers feature is OFF for this shop.
+  final bool showCustomers;
 
   @override
   Widget build(BuildContext context) {
@@ -178,13 +171,14 @@ class _MetricGrid extends StatelessWidget {
           subtitle: '${data.activeRentals} active rentals',
           isLoading: loading,
         ),
-        MetricCard(
-          title: 'Customers',
-          value: '${data.customers}',
-          icon: Icons.people_outline,
-          iconColor: Colors.purple,
-          isLoading: loading,
-        ),
+        if (showCustomers)
+          MetricCard(
+            title: 'Customers',
+            value: '${data.customers}',
+            icon: Icons.people_outline,
+            iconColor: Colors.purple,
+            isLoading: loading,
+          ),
       ],
     ];
 
@@ -206,6 +200,103 @@ class _MetricGrid extends StatelessWidget {
           if (i + 2 < cards.length) const SizedBox(height: 12),
         ],
       ],
+    );
+  }
+}
+
+/// Latest 5 rentals + overdue badge, live from the rentals stream.
+class _RecentRentals extends ConsumerWidget {
+  const _RecentRentals({required this.session});
+
+  final ShopSession session;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final theme = Theme.of(context);
+    final rentalsState = ref.watch(rentalsProvider);
+    final now = DateTime.now();
+    final rentals = rentalsState.value;
+    final overdue = rentals == null ? 0 : overdueCount(rentals, now);
+
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 8),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      'Recent Rentals',
+                      style: theme.textTheme.titleMedium?.copyWith(
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                  ),
+                  if (overdue > 0)
+                    Chip(
+                      label: Text('$overdue overdue'),
+                      visualDensity: VisualDensity.compact,
+                      materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                      backgroundColor: theme.colorScheme.errorContainer,
+                      labelStyle: TextStyle(
+                        color: theme.colorScheme.onErrorContainer,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                ],
+              ),
+            ),
+            rentalsState.when(
+              skipLoadingOnReload: true,
+              skipLoadingOnRefresh: true,
+              loading: () => const Padding(
+                padding: EdgeInsets.symmetric(vertical: 24),
+                child: Center(child: CircularProgressIndicator()),
+              ),
+              error: (_, _) => const EmptyState(
+                icon: Icons.cloud_off_outlined,
+                title: 'Could not load rentals',
+                message: 'Pull to refresh and try again.',
+              ),
+              data: (rentals) {
+                if (rentals.isEmpty) {
+                  return const EmptyState(
+                    icon: Icons.assignment_outlined,
+                    title: 'No rentals yet',
+                    message:
+                        'Your recent checkouts will appear here. '
+                        'Start one from the Rentals tab.',
+                  );
+                }
+                return Padding(
+                  padding: const EdgeInsets.fromLTRB(12, 12, 12, 4),
+                  child: Column(
+                    children: [
+                      for (final rental in rentals.take(5))
+                        RentalCard(
+                          rental: rental,
+                          now: now,
+                          onTap: () => Navigator.of(context).push(
+                            MaterialPageRoute(
+                              builder: (_) => RentalDetailScreen(
+                                session: session,
+                                rentalId: rental.id,
+                              ),
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
+                );
+              },
+            ),
+          ],
+        ),
+      ),
     );
   }
 }

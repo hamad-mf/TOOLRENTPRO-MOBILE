@@ -8,8 +8,9 @@ import '../../domain/customer_logic.dart';
 import '../providers/customer_provider.dart';
 
 /// Add / edit customer (owner, manager, counter staff).
-/// Phone is required and must be unique in the shop; the full ID
-/// number is visible only here, masked everywhere else.
+/// Name + mobile are the only required fields and the phone must
+/// be unique in the shop. No ID proof (Hamad, 2026-12-22);
+/// email/address/notes are optional.
 class CustomerFormScreen extends ConsumerStatefulWidget {
   const CustomerFormScreen({super.key, required this.session, this.customer});
 
@@ -29,10 +30,8 @@ class _CustomerFormScreenState extends ConsumerState<CustomerFormScreen> {
   late final TextEditingController _phone;
   late final TextEditingController _email;
   late final TextEditingController _address;
-  late final TextEditingController _idNumber;
   late final TextEditingController _notes;
 
-  late CustomerIdType _idType;
   late bool _active;
   bool _saving = false;
 
@@ -46,9 +45,7 @@ class _CustomerFormScreenState extends ConsumerState<CustomerFormScreen> {
     _phone = TextEditingController(text: customer?.phone ?? '');
     _email = TextEditingController(text: customer?.email ?? '');
     _address = TextEditingController(text: customer?.address ?? '');
-    _idNumber = TextEditingController(text: customer?.idNumber ?? '');
     _notes = TextEditingController(text: customer?.notes ?? '');
-    _idType = customer?.idType ?? CustomerIdType.none;
     _active = customer?.active ?? true;
   }
 
@@ -58,7 +55,6 @@ class _CustomerFormScreenState extends ConsumerState<CustomerFormScreen> {
     _phone.dispose();
     _email.dispose();
     _address.dispose();
-    _idNumber.dispose();
     _notes.dispose();
     super.dispose();
   }
@@ -74,8 +70,6 @@ class _CustomerFormScreenState extends ConsumerState<CustomerFormScreen> {
       phoneNormalized: normalizeIndianPhone(_phone.text) ?? '',
       email: _email.text.trim(),
       address: _address.text.trim(),
-      idType: _idType,
-      idNumber: _idType == CustomerIdType.none ? '' : _idNumber.text.trim(),
       notes: _notes.text.trim(),
       active: _active,
       totalRentals: widget.customer?.totalRentals ?? 0,
@@ -152,46 +146,24 @@ class _CustomerFormScreenState extends ConsumerState<CustomerFormScreen> {
             const SizedBox(height: 16),
             TextFormField(
               controller: _email,
-              decoration: const InputDecoration(labelText: 'Email'),
+              decoration: const InputDecoration(labelText: 'Email (optional)'),
               keyboardType: TextInputType.emailAddress,
               validator: validateCustomerEmail,
             ),
             const SizedBox(height: 16),
             TextFormField(
               controller: _address,
-              decoration: const InputDecoration(labelText: 'Address'),
+              decoration: const InputDecoration(
+                labelText: 'Address (optional)',
+              ),
               textCapitalization: TextCapitalization.words,
               maxLines: 2,
             ),
             const SizedBox(height: 16),
-            DropdownButtonFormField<CustomerIdType>(
-              initialValue: _idType,
-              isExpanded: true,
-              decoration: const InputDecoration(labelText: 'ID type'),
-              items: [
-                for (final type in CustomerIdType.values)
-                  DropdownMenuItem(value: type, child: Text(type.label)),
-              ],
-              onChanged: (value) {
-                if (value != null) setState(() => _idType = value);
-              },
-            ),
-            if (_idType != CustomerIdType.none) ...[
-              const SizedBox(height: 16),
-              TextFormField(
-                controller: _idNumber,
-                decoration: InputDecoration(
-                  labelText: '${_idType.label} number',
-                  helperText: 'Shown masked (last 4) outside this form',
-                ),
-                textCapitalization: TextCapitalization.characters,
-              ),
-            ],
-            const SizedBox(height: 16),
             TextFormField(
               controller: _notes,
               decoration: const InputDecoration(
-                labelText: 'Internal notes',
+                labelText: 'Internal notes (optional)',
                 hintText: 'Preferences, history, reminders',
                 helperText: 'Not shown on invoices',
               ),
