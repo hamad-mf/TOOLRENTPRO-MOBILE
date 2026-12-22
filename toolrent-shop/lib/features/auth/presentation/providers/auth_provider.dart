@@ -17,15 +17,28 @@ final authStateProvider = StreamProvider<User?>(
 );
 
 /// Profile document of the signed-in user.
+///
+/// Selects only the uid: auth re-emissions for the same user
+/// (token refresh, cache-then-server) must not tear down and
+/// recreate the profile stream, which would flip every dependent
+/// screen back to its loading state.
 final currentProfileProvider = StreamProvider<AppUser?>((ref) {
-  final user = ref.watch(authStateProvider).value;
-  if (user == null) return Stream.value(null);
-  return ref.watch(authRepositoryProvider).watchProfile(user.uid);
+  final uid = ref.watch(authStateProvider.select((state) => state.value?.uid));
+  if (uid == null) return Stream.value(null);
+  return ref.watch(authRepositoryProvider).watchProfile(uid);
 });
+
+/// Shop id of the signed-in user, or null. Dependents select this
+/// instead of watching the whole profile, so a profile re-emission
+/// with the same shopId never recreates their streams.
+final currentShopIdProvider = Provider<String?>(
+  (ref) =>
+      ref.watch(currentProfileProvider.select((state) => state.value?.shopId)),
+);
 
 /// The signed-in user's shop document.
 final currentShopProvider = StreamProvider<Shop?>((ref) {
-  final shopId = ref.watch(currentProfileProvider).value?.shopId;
+  final shopId = ref.watch(currentShopIdProvider);
   if (shopId == null || shopId.isEmpty) return Stream.value(null);
   return ref.watch(authRepositoryProvider).watchShop(shopId);
 });
@@ -37,7 +50,7 @@ final platformSettingsProvider = StreamProvider<PlatformSettings>(
 
 /// Dashboard counters for the current shop.
 final dashboardCountsProvider = FutureProvider<DashboardCounts>((ref) {
-  final shopId = ref.watch(currentProfileProvider).value?.shopId;
+  final shopId = ref.watch(currentShopIdProvider);
   if (shopId == null || shopId.isEmpty) {
     return Future.value(const DashboardCounts());
   }
