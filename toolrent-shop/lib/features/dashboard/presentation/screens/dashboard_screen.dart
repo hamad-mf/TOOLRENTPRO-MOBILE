@@ -6,6 +6,7 @@ import '../../../../shared/widgets/feedback/empty_state.dart';
 import '../../../auth/domain/session.dart';
 import '../../../auth/domain/shop.dart';
 import '../../../auth/presentation/providers/auth_provider.dart';
+import '../../../auth/presentation/widgets/subscription_banner.dart';
 import '../../../rentals/domain/rental_logic.dart';
 import '../../../rentals/presentation/providers/rental_provider.dart';
 import '../../../rentals/presentation/screens/rental_detail_screen.dart';
@@ -26,12 +27,20 @@ class DashboardScreen extends ConsumerWidget {
     final theme = Theme.of(context);
     final counts = ref.watch(dashboardCountsProvider);
     final shop = session.shop;
+    // Live via the gate: a shop-stream emission (admin marks
+    // the month paid) rebuilds the shell with a fresh session,
+    // and todayProvider is invalidated on app resume.
+    final subscription = subscriptionStatusFor(shop, ref.watch(todayProvider));
 
     return RefreshIndicator(
       onRefresh: () async => ref.invalidate(dashboardCountsProvider),
       child: ListView(
         padding: const EdgeInsets.all(16),
         children: [
+          if (subscription.showsBanner) ...[
+            SubscriptionBanner(status: subscription),
+            const SizedBox(height: 16),
+          ],
           Text(
             'Hello, ${session.user.displayName.split(' ').first}',
             style: theme.textTheme.titleLarge?.copyWith(

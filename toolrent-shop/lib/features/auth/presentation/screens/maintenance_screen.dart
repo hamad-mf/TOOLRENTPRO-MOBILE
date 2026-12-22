@@ -1,38 +1,39 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:url_launcher/url_launcher.dart';
 
-import '../../../../core/support_contact.dart';
 import '../../../../shared/widgets/buttons/primary_button.dart';
 import '../../../notifications/presentation/providers/notification_provider.dart';
 import '../providers/auth_provider.dart';
+import '../widgets/support_contact_card.dart';
 
 /// Full-screen hard block shown to every signed-in shop user
 /// while the super admin has maintenance mode ON. Replaces the
 /// whole app (no tabs, no data) and disappears automatically
 /// when maintenance is turned off — the settings stream drives
 /// the gate, no restart needed.
-class MaintenanceScreen extends ConsumerWidget {
+class MaintenanceScreen extends ConsumerStatefulWidget {
   const MaintenanceScreen({super.key});
 
-  Future<void> _open(BuildContext context, Uri uri) async {
-    var ok = false;
-    try {
-      ok = await launchUrl(uri, mode: LaunchMode.externalApplication);
-    } catch (_) {
-      ok = false;
-    }
-    if (!ok && context.mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Could not open. Please contact us manually.'),
-        ),
-      );
-    }
+  @override
+  ConsumerState<MaintenanceScreen> createState() => _MaintenanceScreenState();
+}
+
+class _MaintenanceScreenState extends ConsumerState<MaintenanceScreen> {
+  @override
+  void initState() {
+    super.initState();
+    // Hard block: pop any detail screen pushed over the shell
+    // so it cannot stay visible (and usable) above this screen
+    // when maintenance flips live. Same as PaymentDueScreen.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) {
+        Navigator.of(context).popUntil((route) => route.isFirst);
+      }
+    });
   }
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final email = ref.watch(authStateProvider).value?.email;
     return Scaffold(
@@ -70,56 +71,7 @@ class MaintenanceScreen extends ConsumerWidget {
                     textAlign: TextAlign.center,
                   ),
                   const SizedBox(height: 24),
-                  Card(
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 8,
-                        vertical: 12,
-                      ),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          Padding(
-                            padding: const EdgeInsets.symmetric(horizontal: 8),
-                            child: Text(
-                              'Contact Customer Service',
-                              style: theme.textTheme.titleMedium?.copyWith(
-                                fontWeight: FontWeight.bold,
-                              ),
-                            ),
-                          ),
-                          const SizedBox(height: 4),
-                          ListTile(
-                            leading: const Icon(Icons.call_outlined),
-                            title: const Text(supportPhoneDisplay),
-                            subtitle: const Text('Tap to call'),
-                            onTap: () => _open(
-                              context,
-                              Uri.parse('tel:+$supportPhoneDigits'),
-                            ),
-                          ),
-                          ListTile(
-                            leading: const Icon(Icons.chat_outlined),
-                            title: const Text('WhatsApp'),
-                            subtitle: const Text(supportPhoneDisplay),
-                            onTap: () => _open(
-                              context,
-                              Uri.parse('https://wa.me/$supportPhoneDigits'),
-                            ),
-                          ),
-                          ListTile(
-                            leading: const Icon(Icons.email_outlined),
-                            title: const Text(supportEmailAddress),
-                            subtitle: const Text('Tap to email'),
-                            onTap: () => _open(
-                              context,
-                              Uri.parse('mailto:$supportEmailAddress'),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
+                  const SupportContactCard(),
                   if (email != null) ...[
                     const SizedBox(height: 16),
                     Text(

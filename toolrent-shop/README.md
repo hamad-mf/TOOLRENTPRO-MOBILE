@@ -556,3 +556,21 @@ even though we don't schedule notifications.
    back. Deny the permission on a fresh install → doc still
    saved, no notification shown until permission is allowed in
    phone Settings → Apps → ToolRent → Notifications.
+
+## Subscription payment due / block
+
+The Super Admin sets a monthly due day per shop and marks
+each month paid/unpaid (`shops/{id}.subscriptionDueDay` /
+`subscriptionPaidMonths`; no amount anywhere). While a month
+is unpaid this app shows, on the dashboard top, a
+non-dismissible banner from 5 days before the due date
+("Subscription payment due on {date}…"), an overdue banner
+during the 3 grace days after it naming the block date, and
+from due + 4 a full Payment Due screen (contact customer
+service + Sign Out, like maintenance) until the admin marks
+the month paid — that flips back home live via the shop
+stream. Precedence: access denied > maintenance > payment
+due > force update. Disabled/malformed due day never blocks
+(fail open); a previous month left unpaid keeps blocking;
+due day 31 clamps to month end. Dates use the device's
+local date, re-evaluated on app resume.

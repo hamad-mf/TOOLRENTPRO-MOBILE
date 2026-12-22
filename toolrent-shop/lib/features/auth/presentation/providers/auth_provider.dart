@@ -6,6 +6,7 @@ import '../../data/auth_repository.dart';
 import '../../domain/app_user.dart';
 import '../../domain/session.dart';
 import '../../domain/shop.dart';
+import '../../domain/subscription_logic.dart';
 
 final authRepositoryProvider = Provider<AuthRepository>(
   (ref) => FirebaseAuthRepository(),
@@ -74,3 +75,26 @@ final dashboardCountsProvider = FutureProvider<DashboardCounts>((ref) {
   }
   return ref.watch(authRepositoryProvider).fetchCounts(shopId);
 });
+
+/// Today, date-only, for subscription evaluation. The signed-in
+/// gate invalidates this on app resume, so leaving the app open
+/// (or backgrounded) across midnight re-evaluates the banner /
+/// payment block against the new day without a restart.
+/// autoDispose: once nobody watches it (signed out), the next
+/// sign-in computes a fresh date instead of reusing a stale one.
+final todayProvider = Provider.autoDispose<DateTime>((ref) {
+  final now = DateTime.now();
+  return DateTime(now.year, now.month, now.day);
+});
+
+/// Subscription status of [shop] as of [today]. A missing shop
+/// (still loading / denied) is disabled — the gate's denial and
+/// splash paths handle those states, never the payment block.
+SubscriptionStatus subscriptionStatusFor(Shop? shop, DateTime today) {
+  if (shop == null) return SubscriptionStatus.disabled;
+  return subscriptionStatus(
+    dueDay: shop.subscriptionDueDay,
+    paidMonths: shop.subscriptionPaidMonths,
+    today: today,
+  );
+}

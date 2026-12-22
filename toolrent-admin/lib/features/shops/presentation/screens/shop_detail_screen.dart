@@ -9,8 +9,11 @@ import '../../../../shared/widgets/feedback/empty_state.dart';
 import '../../../../shared/widgets/feedback/status_badge.dart';
 import '../../domain/shop.dart';
 import '../../domain/shop_contact.dart';
+import '../../domain/subscription_logic.dart';
 import '../providers/shops_provider.dart';
+import '../widgets/subscription_status_chip.dart';
 import 'shop_form_screen.dart';
+import 'subscription_screen.dart';
 
 /// Shop detail / inspect screen.
 class ShopDetailScreen extends ConsumerWidget {
@@ -343,6 +346,67 @@ class ShopDetailScreen extends ConsumerWidget {
                     currentShop.maxTools,
                   ),
                 ],
+              ),
+            ),
+          ),
+          const SizedBox(height: 16),
+          Card(
+            child: InkWell(
+              borderRadius: BorderRadius.circular(12),
+              onTap: () {
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (_) => SubscriptionScreen(shopId: currentShop.id),
+                  ),
+                );
+              },
+              child: Padding(
+                padding: const EdgeInsets.all(16),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Icon(
+                      Icons.calendar_month_outlined,
+                      color: theme.colorScheme.primary,
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'Subscription',
+                            style: theme.textTheme.titleMedium,
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            isValidSubscriptionDueDay(
+                                  currentShop.subscriptionDueDay,
+                                )
+                                ? 'Due day '
+                                      '${currentShop.subscriptionDueDay} '
+                                      'every month'
+                                : 'Not set — tap to set a due day and '
+                                      'track paid months',
+                            style: theme.textTheme.bodySmall?.copyWith(
+                              color: theme.colorScheme.onSurface.withValues(
+                                alpha: 0.6,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    SubscriptionStatusChip(shop: currentShop),
+                    const SizedBox(width: 4),
+                    Icon(
+                      Icons.chevron_right,
+                      color: theme.colorScheme.onSurface.withValues(alpha: 0.5),
+                    ),
+                  ],
+                ),
               ),
             ),
           ),

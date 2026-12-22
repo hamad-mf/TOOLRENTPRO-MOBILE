@@ -63,6 +63,40 @@ class ShopsNotifier extends Notifier<List<Shop>> {
     ];
   }
 
+  /// Partial subscription update (see
+  /// ShopsRepository.updateSubscription for the sentinel rules).
+  /// Applies the same partial change to local state so the detail /
+  /// subscription screens reflect it immediately; the live stream
+  /// then confirms it.
+  Future<void> updateSubscription(
+    String shopId, {
+    Object? dueDay = subscriptionDueDayUnset,
+    List<String>? paidMonths,
+  }) async {
+    await _repository.updateSubscription(
+      shopId,
+      dueDay: dueDay,
+      paidMonths: paidMonths,
+    );
+    state = [
+      for (final item in state)
+        if (item.id == shopId)
+          item.copyWith(
+            // copyWith: omitting keeps, null disables. Passing the
+            // current value when dueDay was omitted is equivalent.
+            subscriptionDueDay: identical(dueDay, subscriptionDueDayUnset)
+                ? item.subscriptionDueDay
+                : dueDay as int?,
+            subscriptionPaidMonths: paidMonths == null
+                ? item.subscriptionPaidMonths
+                : (paidMonths.toSet().toList()..sort()),
+            updatedAt: DateTime.now(),
+          )
+        else
+          item,
+    ];
+  }
+
   Future<void> setActive(String shopId, bool active) async {
     final shop = byId(shopId);
     if (shop == null) return;

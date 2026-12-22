@@ -9,6 +9,7 @@ import 'features/auth/presentation/providers/auth_provider.dart';
 import 'features/auth/presentation/screens/access_denied_screen.dart';
 import 'features/auth/presentation/screens/login_screen.dart';
 import 'features/auth/presentation/screens/maintenance_screen.dart';
+import 'features/auth/presentation/screens/payment_due_screen.dart';
 import 'features/auth/presentation/widgets/force_update_dialog.dart';
 import 'features/dashboard/presentation/screens/main_shell.dart';
 import 'shared/providers/theme_provider.dart';
@@ -55,15 +56,51 @@ class AuthGate extends ConsumerWidget {
 /// Gate for a signed-in user: profile/shop problems -> access
 /// denied with reason; maintenance mode ON -> full maintenance
 /// screen (hard block, live via the settings stream, so it
-/// appears/disappears without restart); installed version older
-/// than the Admin-set stored version -> non-closable update
-/// popup over the shell (also live); otherwise -> shell.
-/// Precedence and fail-open rules: see signedInGateDestination.
-class SignedInGate extends ConsumerWidget {
+/// appears/disappears without restart); subscription payment
+/// past its grace window -> full payment-due screen (hard
+/// block, live via the shop stream, so marking the month paid
+/// in the Admin app returns the user home without restart, and
+/// signing in while blocked lands on that screen); installed
+/// version older than the Admin-set stored version ->
+/// non-closable update popup over the shell (also live);
+/// otherwise -> shell. Precedence (denied > maintenance >
+/// paymentBlocked > forceUpdate > shell) and fail-open rules:
+/// see signedInGateDestination.
+class SignedInGate extends ConsumerStatefulWidget {
   const SignedInGate({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<SignedInGate> createState() => _SignedInGateState();
+}
+
+class _SignedInGateState extends ConsumerState<SignedInGate>
+    with WidgetsBindingObserver {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    // Re-evaluate the subscription banner/block against the
+    // (possibly new) day when the app comes back to the
+    // foreground — e.g. backgrounded overnight into the
+    // blocked day. Invalidating todayProvider rebuilds this
+    // gate and the dashboard banner.
+    if (state == AppLifecycleState.resumed) {
+      ref.invalidate(todayProvider);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final settingsState = ref.watch(platformSettingsProvider);
     // Fail open: a settings error must never lock shops out.
     final settings = settingsState.value ?? PlatformSettings.defaults;
@@ -85,6 +122,7 @@ class SignedInGate extends ConsumerWidget {
       storedVersion: storedVersion,
     );
 
+    final today = ref.watch(todayProvider);
     final profileState = ref.watch(currentProfileProvider);
     return profileState.when(
       // A profile/shop stream refresh must not replace the
@@ -109,6 +147,7 @@ class SignedInGate extends ConsumerWidget {
             reason: shopUnavailableReason(settings.supportEmail),
           ),
           data: (shop) {
+            final subscription = subscriptionStatusFor(shop, today);
             final destination = signedInGateDestination(
               profileDenial: null,
               shopDenial: shopDenialReason(
@@ -117,6 +156,7 @@ class SignedInGate extends ConsumerWidget {
               ),
               settingsKnown: settingsKnown,
               maintenanceMode: settings.maintenanceMode,
+              paymentBlocked: subscription.isBlocked,
               updateRequired: updateRequired,
               updateCheckPending: updateCheckPending,
             );
@@ -132,6 +172,11 @@ class SignedInGate extends ConsumerWidget {
                 return const _SplashScreen();
               case GateDestination.maintenance:
                 return const MaintenanceScreen();
+              case GateDestination.paymentBlocked:
+                return PaymentDueScreen(
+                  status: subscription,
+                  email: profile!.email,
+                );
               case GateDestination.forceUpdate:
               case GateDestination.shell:
                 // Shell stays mounted under the update popup so

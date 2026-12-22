@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:cloud_firestore/cloud_firestore.dart';
 
 import '../../../core/firebase/firestore_converters.dart';
@@ -13,6 +15,46 @@ import '../domain/shop.dart';
 /// (incremented/decremented in the same batch as the user document
 /// write). `currentToolsCount` stays 0 until the Shop app maintains
 /// it. Neither is recomputed on read.
+/// Sentinel for [ShopsRepository.updateSubscription]: distinguishes
+/// "leave subscriptionDueDay unchanged" (omit the argument) from
+/// "set it to null" (disable the subscription).
+const Object subscriptionDueDayUnset = Object();
+
+/// Validates/normalizes an updateSubscription call into the partial
+/// field map to write (without updatedAt, which each implementation
+/// adds). Throws [ArgumentError] on an invalid due day or a
+/// malformed paid-month key, so bad data never reaches Firestore.
+Map<String, dynamic> subscriptionUpdateFields({
+  Object? dueDay = subscriptionDueDayUnset,
+  List<String>? paidMonths,
+}) {
+  final fields = <String, dynamic>{};
+  if (!identical(dueDay, subscriptionDueDayUnset)) {
+    if (dueDay != null && (dueDay is! int || dueDay < 1 || dueDay > 31)) {
+      throw ArgumentError.value(
+        dueDay,
+        'dueDay',
+        'Must be null (disabled) or an int from 1 to 31',
+      );
+    }
+    fields['subscriptionDueDay'] = dueDay;
+  }
+  if (paidMonths != null) {
+    final pattern = RegExp(r'^\d{4}-(0[1-9]|1[0-2])$');
+    for (final month in paidMonths) {
+      if (!pattern.hasMatch(month)) {
+        throw ArgumentError.value(
+          month,
+          'paidMonths',
+          'Entries must be "YYYY-MM" strings',
+        );
+      }
+    }
+    fields['subscriptionPaidMonths'] = paidMonths.toSet().toList()..sort();
+  }
+  return fields;
+}
+
 abstract class ShopsRepository {
   Stream<List<Shop>> watchShops();
   Future<List<Shop>> fetchShops();
@@ -21,6 +63,18 @@ abstract class ShopsRepository {
   /// (the incoming [Shop.id] is a temporary client-side id).
   Future<Shop> createShop(Shop shop);
   Future<void> updateShop(Shop shop);
+
+  /// Partial subscription update: writes only the given
+  /// subscription field(s) plus `updatedAt`, never the whole shop
+  /// document. Omit [dueDay] to leave it unchanged, pass null to
+  /// disable the subscription, or 1-31 to set it. Omit
+  /// [paidMonths] to leave it unchanged. A call with neither is a
+  /// no-op.
+  Future<void> updateSubscription(
+    String shopId, {
+    Object? dueDay = subscriptionDueDayUnset,
+    List<String>? paidMonths,
+  });
   Future<void> deleteShop(String shopId);
 }
 
@@ -75,16 +129,42 @@ class FirestoreShopsRepository implements ShopsRepository {
       currentToolsCount: shop.currentToolsCount,
       createdAt: shop.createdAt,
       updatedAt: shop.updatedAt,
+      subscriptionDueDay: shop.subscriptionDueDay,
+      subscriptionPaidMonths: shop.subscriptionPaidMonths,
     );
   }
 
   @override
   Future<void> updateShop(Shop shop) {
     // Merge so fields maintained elsewhere (counts) are not clobbered
-    // by a stale copy held by the form.
-    return _shops
-        .doc(shop.id)
-        .set(encodeFirestoreDates(shop.toMap()), SetOptions(merge: true));
+    // by a stale copy held by the form. Subscription fields are
+    // stripped entirely: they are written only by
+    // updateSubscription, so saving the shop form (even from a
+    // stale copy) can never wipe the due day / paid months.
+    final map = encodeFirestoreDates(shop.toMap())
+      ..remove('subscriptionDueDay')
+      ..remove('subscriptionPaidMonths');
+    return _shops.doc(shop.id).set(map, SetOptions(merge: true));
+  }
+
+  @override
+  Future<void> updateSubscription(
+    String shopId, {
+    Object? dueDay = subscriptionDueDayUnset,
+    List<String>? paidMonths,
+  }) {
+    final fields = subscriptionUpdateFields(
+      dueDay: dueDay,
+      paidMonths: paidMonths,
+    );
+    if (fields.isEmpty) return Future.value();
+    // update() (not set/merge): partial write of just these fields
+    // + updatedAt, and it fails rather than creating a ghost shop
+    // document if the shop was deleted.
+    return _shops.doc(shopId).update({
+      ...fields,
+      'updatedAt': Timestamp.fromDate(DateTime.now()),
+    });
   }
 
   @override
@@ -100,10 +180,14 @@ class MockShopsRepository implements ShopsRepository {
     : _shops = List.of(seed ?? _seedShops);
 
   final List<Shop> _shops;
+  final _changes = StreamController<List<Shop>>.broadcast();
+
+  void _emit() => _changes.add(List.unmodifiable(_shops));
 
   @override
   Stream<List<Shop>> watchShops() async* {
     yield List.unmodifiable(_shops);
+    yield* _changes.stream;
   }
 
   @override
@@ -115,18 +199,56 @@ class MockShopsRepository implements ShopsRepository {
   @override
   Future<Shop> createShop(Shop shop) async {
     _shops.insert(0, shop);
+    _emit();
     return shop;
   }
 
   @override
   Future<void> updateShop(Shop shop) async {
     final index = _shops.indexWhere((item) => item.id == shop.id);
-    if (index != -1) _shops[index] = shop;
+    if (index == -1) return;
+    // Mirror Firestore updateShop: subscription fields are not
+    // written here, so the stored values survive a form save.
+    final existing = _shops[index];
+    _shops[index] = shop.copyWith(
+      subscriptionDueDay: existing.subscriptionDueDay,
+      subscriptionPaidMonths: existing.subscriptionPaidMonths,
+    );
+    _emit();
+  }
+
+  @override
+  Future<void> updateSubscription(
+    String shopId, {
+    Object? dueDay = subscriptionDueDayUnset,
+    List<String>? paidMonths,
+  }) async {
+    final fields = subscriptionUpdateFields(
+      dueDay: dueDay,
+      paidMonths: paidMonths,
+    );
+    if (fields.isEmpty) return;
+    final index = _shops.indexWhere((item) => item.id == shopId);
+    if (index == -1) return;
+    final existing = _shops[index];
+    _shops[index] = existing.copyWith(
+      // copyWith treats omission as "keep" and null as "disable",
+      // matching the sentinel handling validated above.
+      subscriptionDueDay: fields.containsKey('subscriptionDueDay')
+          ? fields['subscriptionDueDay'] as int?
+          : existing.subscriptionDueDay,
+      subscriptionPaidMonths: fields.containsKey('subscriptionPaidMonths')
+          ? fields['subscriptionPaidMonths'] as List<String>
+          : existing.subscriptionPaidMonths,
+      updatedAt: DateTime.now(),
+    );
+    _emit();
   }
 
   @override
   Future<void> deleteShop(String shopId) async {
     _shops.removeWhere((item) => item.id == shopId);
+    _emit();
   }
 }
 
