@@ -418,6 +418,69 @@ void main() {
       expect(find.text('Devices: 0'), findsOneWidget);
     });
 
+    testWidgets('all failed shows Notification failed with code and hint', (
+      tester,
+    ) async {
+      final client = _FakeNotificationClient(
+        result: const NotificationSendResult(
+          targetShops: 1,
+          devices: 1,
+          sent: 0,
+          failed: 1,
+          invalidRemoved: 0,
+          errorSummary: [
+            NotificationErrorSummary(
+              code: 'messaging/third-party-auth-error',
+              count: 1,
+              hint: 'Enable the Firebase Cloud Messaging API.',
+            ),
+          ],
+        ),
+      );
+      await pumpMenu(tester, client: client);
+      await openMenuItem(tester, 'Send Notifications');
+      await tester.enterText(find.byType(TextField).at(0), 'Update');
+      await tester.enterText(find.byType(TextField).at(1), 'Hello shops');
+      await tapSendNotification(tester);
+      await confirmSend(tester);
+
+      expect(find.text('Notification failed'), findsOneWidget);
+      expect(find.text('Notification sent'), findsNothing);
+      expect(find.text('messaging/third-party-auth-error ×1'), findsOneWidget);
+      expect(
+        find.text('Enable the Firebase Cloud Messaging API.'),
+        findsOneWidget,
+      );
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('partial send title and unknown code without hint', (
+      tester,
+    ) async {
+      final client = _FakeNotificationClient(
+        result: const NotificationSendResult(
+          targetShops: 1,
+          devices: 2,
+          sent: 1,
+          failed: 1,
+          invalidRemoved: 0,
+          errorSummary: [
+            NotificationErrorSummary(code: 'messaging/new-code', count: 1),
+          ],
+        ),
+      );
+      await pumpMenu(tester, client: client);
+      await openMenuItem(tester, 'Send Notifications');
+      await tester.enterText(find.byType(TextField).at(0), 'Update');
+      await tester.enterText(find.byType(TextField).at(1), 'Hello shops');
+      await tapSendNotification(tester);
+      await confirmSend(tester);
+
+      expect(find.text('Notification partially sent'), findsOneWidget);
+      expect(find.text('messaging/new-code ×1'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
     testWidgets('send failure shows mapped error, keeps form', (tester) async {
       final client = _FakeNotificationClient(
         error: const NotificationSendException(
@@ -461,6 +524,15 @@ void main() {
               'sent': 4,
               'failed': 1,
               'invalidRemoved': 2,
+              'errorSummary': [
+                {
+                  'code': 'messaging/sender-id-mismatch',
+                  'count': 1,
+                  'hint': 'Different project.',
+                },
+                {'code': 42, 'count': 9},
+                'junk',
+              ],
             }),
             200,
           );
@@ -484,6 +556,10 @@ void main() {
       expect(result.sent, 4);
       expect(result.failed, 1);
       expect(result.invalidRemoved, 2);
+      expect(result.errorSummary, hasLength(1));
+      expect(result.errorSummary.single.code, 'messaging/sender-id-mismatch');
+      expect(result.errorSummary.single.count, 1);
+      expect(result.errorSummary.single.hint, 'Different project.');
     });
 
     test('posts shopIds for selected shops', () async {

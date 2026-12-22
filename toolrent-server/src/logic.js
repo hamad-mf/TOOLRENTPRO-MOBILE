@@ -260,6 +260,48 @@ function validateNotificationInput(body) {
   return { value: { title, body: text, all, shopIds: all ? [] : shopIds } };
 }
 
+/**
+ * Human hint for an FCM per-message (or whole-send) error code, or
+ * null when we have nothing useful to add. Shown to the super admin
+ * in the result dialog so a failed send names its likely cause
+ * instead of just a count.
+ */
+function notificationErrorHint(code) {
+  if (typeof code !== 'string') return null;
+  switch (code) {
+    case 'messaging/third-party-auth-error':
+      return 'FCM rejected the server credentials. Enable the Firebase Cloud Messaging API for the toolrent-pro project and give the toolrent-server service account the Firebase Cloud Messaging Admin role.';
+    case 'messaging/mismatched-credential':
+      return 'The server credential belongs to a different Firebase project than the Shop app. The Render FIREBASE_SERVICE_ACCOUNT key must be from the same project as the Shop app google-services.json (toolrent-pro).';
+    case 'messaging/sender-id-mismatch':
+      return 'This device token was registered under a different Firebase project/sender. Check the Shop app google-services.json is from toolrent-pro, then reopen the Shop app to re-register.';
+    case 'messaging/registration-token-not-registered':
+    case 'messaging/invalid-registration-token':
+      return 'Stale device token — the server removed it. Reopening the Shop app registers a fresh one.';
+    case 'messaging/invalid-argument':
+      return 'FCM rejected the message payload or token format.';
+    case 'messaging/message-rate-exceeded':
+    case 'messaging/device-message-rate-exceeded':
+    case 'messaging/quota-exceeded':
+      return 'FCM rate/quota limit hit. Wait a bit and send again.';
+    case 'messaging/server-unavailable':
+    case 'messaging/internal-error':
+      return 'FCM had a temporary error. Try again in a few minutes.';
+    default:
+      break;
+  }
+  if (
+    code.includes('permission') ||
+    code.includes('unauthenticated') ||
+    code.includes('unauthorized') ||
+    code.includes('api-not-enabled') ||
+    code.includes('service-disabled')
+  ) {
+    return 'FCM permission/API problem. Enable the Firebase Cloud Messaging API for toolrent-pro and give the toolrent-server service account the Firebase Cloud Messaging Admin role.';
+  }
+  return null;
+}
+
 module.exports = {
   ROLES,
   SHOP_ASSIGNABLE_ROLES,
@@ -278,4 +320,5 @@ module.exports = {
   MAX_NOTIFICATION_BODY,
   MAX_NOTIFICATION_SHOPS,
   validateNotificationInput,
+  notificationErrorHint,
 };
