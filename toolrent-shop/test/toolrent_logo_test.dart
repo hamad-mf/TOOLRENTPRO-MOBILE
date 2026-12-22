@@ -3,7 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:toolrent_shop/shared/widgets/branding/toolrent_logo.dart';
 
 void main() {
-  testWidgets('logo renders from base64 asset in both themes',
+  testWidgets('logo renders from PNG asset in both themes',
       (tester) async {
     tester.view.physicalSize = const Size(360, 800);
     tester.view.devicePixelRatio = 1;
@@ -19,7 +19,7 @@ void main() {
         ),
       );
       // Asset load is real async I/O; let it complete outside the
-      // fake-async test zone, then render the decoded image.
+      // fake-async test zone, then render the image.
       await tester.runAsync(
         () => Future<void>.delayed(const Duration(milliseconds: 300)),
       );

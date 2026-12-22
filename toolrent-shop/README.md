@@ -8,12 +8,11 @@ Android only for now. Same Firebase project as the Admin app
 
 Approved logo: white crossed wrench + hammer + gear on brand
 blue `#0361EB` (sampled from the old logo). Shown in-app on
-the login screen and My Shop header, decoded at runtime from
-`assets/logo.png.b64` (base64 so the repo stays text-only,
-same pattern as the PDF fonts).
+the login screen and My Shop header from the plain PNG asset
+`assets/logo.png`.
 
-Launcher icons are binary PNGs, so they are generated locally
-once and committed by Hamad:
+Launcher icons are generated locally from that PNG and
+committed by Hamad:
 
 ```
 cd toolrent-shop

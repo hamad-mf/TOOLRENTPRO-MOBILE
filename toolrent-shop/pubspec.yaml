@@ -57,8 +57,8 @@ dev_dependencies:
   flutter_test:
     sdk: flutter
   flutter_lints: ^6.0.0
-  # Only for tool/generate_icons.dart (launcher icons from the
-  # base64 logo). Same 4.10 line as the dependency override.
+  # Only for tool/generate_icons.dart (launcher icons from
+  # assets/logo.png). Same 4.10 line as the dependency override.
   image: '>=4.1.0 <4.11.0'
 
 flutter:
@@ -68,7 +68,6 @@ flutter:
     # so the repo stays text-only; decoded at runtime. Includes
     # rupee sign, punctuation and Malayalam fallback glyphs.
     - assets/fonts/
-    # Approved logo (white tools on #0361EB), base64 so the repo
-    # stays text-only; decoded at runtime, and tool/
-    # generate_icons.dart builds the launcher icons from it.
+    # Approved logo (white tools on #0361EB), plain PNG asset;
+    # tool/generate_icons.dart builds the launcher icons from it.
     - assets/logo.png
