@@ -199,3 +199,12 @@ Proprietary - ToolRent Pro Platform
 **Version:** 1.0.0+1  
 **Flutter Version:** 3.x  
 **Status:** Foundation Phase Complete ✅
+
+## Maintenance mode
+
+Settings → System Status → Maintenance Mode hard-blocks the
+Shop app for all shop users. Turning it ON requires typing
+`TURN ON MAINTENANCE MODE` exactly and applies immediately
+(not via Save Changes); turning OFF needs a simple confirm.
+Saving platform identity fields never changes the maintenance
+flag.

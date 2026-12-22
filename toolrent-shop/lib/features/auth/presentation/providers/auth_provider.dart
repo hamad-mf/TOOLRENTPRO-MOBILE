@@ -43,7 +43,7 @@ final currentShopProvider = StreamProvider<Shop?>((ref) {
   return ref.watch(authRepositoryProvider).watchShop(shopId);
 });
 
-/// Platform settings (maintenance banner, support email).
+/// Platform settings (hard maintenance block, support email).
 final platformSettingsProvider = StreamProvider<PlatformSettings>(
   (ref) => ref.watch(authRepositoryProvider).watchSettings(),
 );

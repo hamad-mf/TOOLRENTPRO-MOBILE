@@ -32,29 +32,6 @@ class DashboardScreen extends ConsumerWidget {
       child: ListView(
         padding: const EdgeInsets.all(16),
         children: [
-          if (session.settings.maintenanceMode) ...[
-            Card(
-              color: theme.colorScheme.errorContainer,
-              child: ListTile(
-                leading: Icon(
-                  Icons.warning_amber,
-                  color: theme.colorScheme.onErrorContainer,
-                ),
-                title: Text(
-                  'Maintenance in progress',
-                  style: TextStyle(
-                    color: theme.colorScheme.onErrorContainer,
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-                subtitle: Text(
-                  'Some features may be unavailable for a while.',
-                  style: TextStyle(color: theme.colorScheme.onErrorContainer),
-                ),
-              ),
-            ),
-            const SizedBox(height: 16),
-          ],
           Text(
             'Hello, ${session.user.displayName.split(' ').first}',
             style: theme.textTheme.titleLarge?.copyWith(

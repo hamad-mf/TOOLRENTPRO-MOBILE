@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:cloud_firestore/cloud_firestore.dart';
 
 /// Platform settings stored in `settings/platform`.
@@ -36,7 +38,15 @@ class PlatformSettings {
 
 abstract class SettingsRepository {
   Stream<PlatformSettings> watchSettings();
+
+  /// Saves platform identity fields only. Maintenance mode is
+  /// deliberately excluded so saving the form can never silently
+  /// revert a maintenance toggle made (or confirmed) separately.
   Future<void> saveSettings(PlatformSettings settings);
+
+  /// Persists the maintenance flag immediately, on its own.
+  /// Turning it on hard-blocks the Shop app for every shop user.
+  Future<void> setMaintenanceMode(bool enabled);
 }
 
 class FirestoreSettingsRepository implements SettingsRepository {
@@ -56,7 +66,16 @@ class FirestoreSettingsRepository implements SettingsRepository {
   @override
   Future<void> saveSettings(PlatformSettings settings) {
     return _doc.set({
-      ...settings.toMap(),
+      'platformName': settings.platformName,
+      'supportEmail': settings.supportEmail,
+      'updatedAt': FieldValue.serverTimestamp(),
+    }, SetOptions(merge: true));
+  }
+
+  @override
+  Future<void> setMaintenanceMode(bool enabled) {
+    return _doc.set({
+      'maintenanceMode': enabled,
       'updatedAt': FieldValue.serverTimestamp(),
     }, SetOptions(merge: true));
   }
@@ -68,14 +87,39 @@ class MockSettingsRepository implements SettingsRepository {
     : _settings = initial ?? PlatformSettings.defaults;
 
   PlatformSettings _settings;
+  final _controller = StreamController<PlatformSettings>.broadcast();
+
+  PlatformSettings get current => _settings;
+
+  void _emit() {
+    if (!_controller.isClosed) _controller.add(_settings);
+  }
 
   @override
   Stream<PlatformSettings> watchSettings() async* {
     yield _settings;
+    yield* _controller.stream;
   }
 
   @override
   Future<void> saveSettings(PlatformSettings settings) async {
-    _settings = settings;
+    // Identity only, mirroring the Firestore implementation:
+    // maintenanceMode is never touched here.
+    _settings = PlatformSettings(
+      platformName: settings.platformName,
+      supportEmail: settings.supportEmail,
+      maintenanceMode: _settings.maintenanceMode,
+    );
+    _emit();
+  }
+
+  @override
+  Future<void> setMaintenanceMode(bool enabled) async {
+    _settings = PlatformSettings(
+      platformName: _settings.platformName,
+      supportEmail: _settings.supportEmail,
+      maintenanceMode: enabled,
+    );
+    _emit();
   }
 }

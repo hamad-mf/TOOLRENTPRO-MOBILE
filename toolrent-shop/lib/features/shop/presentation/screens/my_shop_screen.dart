@@ -54,20 +54,6 @@ class MyShopScreen extends ConsumerWidget {
               ),
             ),
           ),
-          if (settings.maintenanceMode) ...[
-            const SizedBox(height: 12),
-            Card(
-              color: theme.colorScheme.errorContainer,
-              child: const ListTile(
-                leading: Icon(Icons.construction_outlined),
-                title: Text('Maintenance mode is ON'),
-                subtitle: Text(
-                  'The platform is under maintenance. '
-                  'Some actions may be unavailable.',
-                ),
-              ),
-            ),
-          ],
           const SizedBox(height: 16),
           _card(
             context,
@@ -279,18 +265,16 @@ class MyShopScreen extends ConsumerWidget {
     final digits = phone.replaceAll(RegExp(r'[^0-9+]'), '');
     final ok = await launchUrl(Uri.parse('tel:$digits'));
     if (!ok && context.mounted) {
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text('Shop mobile: $phone')));
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text('Shop mobile: $phone')));
     }
   }
 
   Future<void> _mail(BuildContext context, String email) async {
     final ok = await launchUrl(Uri.parse('mailto:$email'));
     if (!ok && context.mounted) {
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text('Support email: $email')));
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text('Support email: $email')));
     }
   }
 }
