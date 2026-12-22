@@ -40,12 +40,13 @@ and return JSON. Errors look like `{ "error": "code", "message": "..." }`.
 | DELETE | `/staff/:uid` | shop-admin / super-admin | — | Deletes login + profile doc, decrements user count. Cannot delete self. |
 | POST | `/staff/:uid/password-reset` | shop-admin / super-admin | — | Emails a password-reset link to that staff member. |
 | POST | `/upload/image` | any active shop member / super-admin | `{ imageBase64, name? }` | Tool photo upload. Validates JPEG/PNG/WebP, max 4 MB decoded, uploads to ImgBB with the server-side key, returns `201 { url, displayUrl, thumbUrl }`. `503 image-upload-not-configured` until `IMGBB_API_KEY` is set. Rate limit 30/min/IP. |
+| POST | `/notifications/send` | super-admin only | `{ title, body, all: true }` or `{ title, body, shopIds: [...] }` | Push notification via FCM to the targeted active shops' registered devices. Returns `200 { targetShops, devices, sent, failed, invalidRemoved }`. Rate limit 10/min/IP. See "Push notifications" below. |
 
 ## Environment variables
 
 | Name | Required | What |
 |---|---|---|
-| `FIREBASE_SERVICE_ACCOUNT` | yes (for staff endpoints) | Full service-account JSON as **one string**. Set only in Render dashboard. Never commit it. |
+| `FIREBASE_SERVICE_ACCOUNT` | yes (for staff + notification endpoints) | Full service-account JSON as **one string**. Set only in Render dashboard. Never commit it. |
 | `FIREBASE_WEB_API_KEY` | for reset emails | Firebase console → Project settings → General → **Web API Key**. Used to email password-reset links via Identity Toolkit REST. Without it, accounts are still created but `passwordEmailSent:false`. |
 | `IMGBB_API_KEY` | for photo uploads | Free key from [api.imgbb.com](https://api.imgbb.com/) (create an imgbb.com account first). Used only server-side for `/upload/image`; never put it in the app or repo. Without it, uploads return `503 image-upload-not-configured` and tools can still be saved without photos. |
 | `PORT` | no | Render sets this automatically. Defaults to 3000 locally. |
@@ -186,3 +187,86 @@ directly — a key inside an APK can be extracted. Instead:
    Save. Render redeploys automatically; if it does not, use
    **Manual Deploy → Deploy latest commit**.
 4. Add a tool with a photo in the Shop app to verify.
+
+## Push notifications (super-admin)
+
+`POST /notifications/send` lets the Super Admin app push a notification to
+shop devices through Firebase Cloud Messaging (FCM), using the Admin SDK
+on this server — no FCM key ever goes into an app.
+
+**Auth:** `Authorization: Bearer <Firebase ID token>` of an **active
+super-admin** only. Shop-admins and everyone else get `403 forbidden`.
+Rate limit 10/min/IP, 16 KB body cap like the other JSON endpoints.
+
+**Request** — exactly one target mode:
+
+```json
+{ "title": "New feature", "body": "Reports export is live.", "all": true }
+```
+
+```json
+{ "title": "New feature", "body": "Reports export is live.", "shopIds": ["shopA", "shopB"] }
+```
+
+- `title`: 1–100 characters (trimmed). `body`: 1–500 characters (trimmed).
+- `all: true` targets every shop with `active == true`.
+- `shopIds`: 1–500 shop ids (deduped). Unknown or suspended shops are
+  skipped, not an error.
+- Both modes together, neither mode, or any invalid field →
+  `400 { "error": "invalid-notification", "message": "..." }`.
+
+The server collects FCM tokens from `shops/{shopId}/devices` docs
+(`{ token, ... }`), dedupes tokens (the same device registered under two
+shops gets one copy), and sends with `sendEachForMulticast` in batches
+of 500. Each device effectively receives this FCM HTTP v1 message:
+
+```json
+{
+  "message": {
+    "token": "<device FCM token>",
+    "notification": { "title": "New feature", "body": "Reports export is live." },
+    "android": {
+      "priority": "HIGH",
+      "notification": { "channel_id": "toolrent_notifications" }
+    },
+    "data": { "type": "custom" }
+  }
+}
+```
+
+**Response** `200`:
+
+```json
+{ "targetShops": 12, "devices": 15, "sent": 14, "failed": 0, "invalidRemoved": 1 }
+```
+
+- `targetShops` — shops actually targeted (existing + active).
+- `devices` — deduped device tokens attempted. **Zero devices is still a
+  `200`** with zero counts (no shop device registered yet); the admin UI
+  explains that case.
+- `sent` / `failed` — per-token FCM results. `failed` counts failures
+  other than dead tokens.
+- `invalidRemoved` — device docs deleted because FCM reported the token
+  as not registered / invalid (`messaging/registration-token-not-registered`,
+  `messaging/invalid-registration-token`), so dead tokens are cleaned up
+  automatically and never retried.
+
+If FCM rejects the whole send (e.g. credential/permission problem), the
+endpoint returns `502 { "error": "notification-send-failed", ... }`
+without leaking FCM internals.
+
+### If sending fails with a permission/credential error (check these)
+
+Only needed if a send actually fails that way — do not pre-emptively
+change console settings:
+
+1. [Google Cloud Console](https://console.cloud.google.com/) → project
+   `toolrent-pro` → **APIs & Services → Library** → search
+   **Firebase Cloud Messaging API** → make sure it is **enabled** for the
+   project. Enable it if it is not.
+2. If it still fails, check the `toolrent-server` service account's roles
+   (IAM & Admin → IAM): it may need the **Firebase Cloud Messaging Admin**
+   role (`roles/firebasecloudmessaging.admin`) to send messages. Add it
+   only if the permission error persists after step 1.
+
+Then retry the send from the Super Admin app.

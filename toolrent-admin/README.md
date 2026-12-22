@@ -202,7 +202,7 @@ Proprietary - ToolRent Pro Platform
 
 ## Maintenance mode
 
-Settings → System Status → Maintenance Mode hard-blocks the
+Settings → Maintenance Mode hard-blocks the
 Shop app for all shop users. Turning it ON requires typing
 `TURN ON MAINTENANCE MODE` exactly and applies immediately
 (not via Save Changes); turning OFF needs a simple confirm.
@@ -211,12 +211,12 @@ flag.
 
 ## Shop App Update (force update)
 
-Settings → Shop App Update sets the latest released Shop app
+Settings → Version Management sets the latest released Shop app
 version (pubspec format, e.g. `1.0.0+1`) and the update link
 (usually the Play Store link), stored as
 `settings/platform.shopAppVersion` / `shopAppUpdateUrl` and
-saved with **Save Changes** (saving never changes the
-maintenance flag). Shop installs older than the stored
+saved with that screen's own **Save** button (saving never
+changes the maintenance flag or platform identity). Shop installs older than the stored
 version are blocked by a non-closable update popup —
 **Update** opens the link, **Exit** closes the app. Empty
 version disables the check; saving a version without a link
@@ -229,3 +229,25 @@ wait until it is live, and only then set the stored version
 here. ⚠️ Setting it higher than the version available on
 the Play Store locks every shop user out. Full detail and
 test checklist: `toolrent-shop/README.md` → Force update.
+
+## Settings screens
+
+Settings is a menu; each item opens its own screen with its
+own Save/actions and only ever writes its own fields:
+Platform Identity, Version Management, Maintenance Mode,
+Service Account Key, and Send Notifications.
+
+## Send Notifications (push)
+
+Settings → Send Notifications sends a custom push
+notification to all active shops or selected shops. The app
+posts to the ToolRent server (`POST /notifications/send`,
+super-admin ID token); the server sends via Firebase Cloud
+Messaging to the device tokens the Shop app registers under
+`shops/{shopId}/devices`. No FCM credentials live in this
+app. A shop only receives pushes after someone there has
+opened the updated Shop app once and allowed notifications —
+the result dialog reports target shops / devices / sent /
+failed, and says so plainly when no devices are registered
+yet. Server-side setup and failure checks:
+`toolrent-server/README.md` → Push notifications.

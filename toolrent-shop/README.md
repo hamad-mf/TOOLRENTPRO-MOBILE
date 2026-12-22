@@ -408,6 +408,8 @@ keys; staff management goes through the ToolRent server
 - `lib/features/staff/` — staff list/form + ToolRent server client
 - `lib/features/inventory/` — categories, tools, photo upload
 - `lib/features/customers/` — customer list/form/detail
+- `lib/features/notifications/` — FCM push: pure logic, service
+  (channel, foreground display, device registration), provider
 - Feature labels in Firestore (`Tools Inventory`, `Rentals &
   Returns`, …) must stay in sync with toolrent-admin ShopFeature.
 - Currency is ₹ (`lib/core/utils/currency.dart`).
@@ -480,3 +482,77 @@ popup disappears live, no restart needed.
    opens. Reopen the app, tap **Exit** — the app closes.
 5. Admin app: set the version back to `1.0.0+1` → Save.
    Shop app is usable again, popup gone without restart.
+
+## Push notifications (FCM)
+
+Packages: `firebase_messaging >=16.7.0 <17.0.0` (16.7.1) +
+`flutter_local_notifications >=22.0.0 <23.0.0` (22.3.3), pinned
+for Dart 3.11 / Flutter 3.41 like the other Firebase packages.
+Android only, like the rest of the app. No extra Gradle plugin:
+FCM rides on the existing Firebase setup; the only build change
+is core-library desugaring in `android/app/build.gradle.kts`,
+which flutter_local_notifications 22 requires in the app module
+even though we don't schedule notifications.
+
+- **Channel**: one high-importance Android channel,
+  `toolrent_notifications` ("ToolRent Notifications"), created
+  at startup via flutter_local_notifications. The manifest
+  points FCM's `default_notification_channel_id` (and default
+  icon `@drawable/ic_launcher`) at it, so background/terminated
+  notification messages land there too. The channel id in
+  `lib/features/notifications/domain/notification_logic.dart`
+  and the manifest meta-data must stay in sync — Android drops
+  messages for a nonexistent channel.
+- **Display**: background/terminated messages with a
+  `notification` payload are shown by the system. Foreground
+  messages are shown as local notifications on the same channel
+  (title/body from the notification payload, falling back to
+  `data['title']`/`data['body']`; a message with neither is
+  silent). Data-only background messages with title/body are
+  also shown locally by the background handler. Tapping a
+  notification just opens the app (no deep link yet).
+- **Permission**: `POST_NOTIFICATIONS` is in the manifest and
+  requested via `FirebaseMessaging.requestPermission()` after
+  sign-in, when the device registers — never on the login,
+  maintenance, or access-denied screens. If the user denies it
+  (Android 13+), the FCM token is still saved: notifications
+  won't display until permission is granted in system settings,
+  but the device doc is ready the moment it is.
+- **Device docs**: on entering the shell with a valid
+  profile+shop, the app saves
+  `shops/{shopId}/devices/{uid}_{tokenHash}` with
+  `{uid, token, platform: 'android', appVersion, updatedAt}`
+  (server timestamp). `tokenHash` is a short non-cryptographic
+  FNV-1a+djb2 hash so re-registering the same install overwrites
+  one doc instead of duplicating. Token refreshes re-save under
+  the new hash and delete the old doc. Signing out (shell,
+  maintenance, or access-denied) deletes the device doc first,
+  best effort, so a shared phone stops receiving that user's
+  pushes. Everything is best-effort: notification failures never
+  block login, logout, or the UI.
+- **Server side**: whoever sends pushes (Admin/server, later)
+  reads `shops/{shopId}/devices` and sends to those tokens.
+  Firestore rules must allow shop members to create/update/
+  delete their own device doc under their shop — check the
+  published rules cover `devices` before testing on a device,
+  otherwise registration silently no-ops.
+
+### Test checklist (Hamad)
+
+1. Merge the PR, `git pull`, `cd toolrent-shop`,
+   `flutter pub get`, `flutter run` on a real Android phone
+   (FCM needs Play services; an emulator with Play Store image
+   also works).
+2. Log in as a shop user → notification permission prompt
+   appears once (Android 13+). Allow it.
+3. Firebase console → Firestore → `shops/{your shop}/devices`:
+   one doc `{uid}_{hash}` with your token, platform android,
+   app version, fresh `updatedAt`.
+4. Firebase console → Messaging → send a test message to that
+   token: with the app open (shows as a heads-up notification),
+   backgrounded, and fully closed (shows in the tray; tap opens
+   the app).
+5. Sign out → the device doc is gone. Log in again → it comes
+   back. Deny the permission on a fresh install → doc still
+   saved, no notification shown until permission is allowed in
+   phone Settings → Apps → ToolRent → Notifications.

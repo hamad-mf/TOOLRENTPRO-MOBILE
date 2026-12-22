@@ -15,6 +15,10 @@ android {
     ndkVersion = flutter.ndkVersion
 
     compileOptions {
+        // flutter_local_notifications 22 requires core library
+        // desugaring in the app module (even without scheduled
+        // notifications); the build fails without this.
+        isCoreLibraryDesugaringEnabled = true
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
@@ -41,4 +45,10 @@ android {
 
 flutter {
     source = "../.."
+}
+
+dependencies {
+    // Pair with isCoreLibraryDesugaringEnabled above; version
+    // matches flutter_local_notifications 22's own desugar dep.
+    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")
 }

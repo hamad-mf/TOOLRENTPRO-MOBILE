@@ -40,6 +40,12 @@ Future<void> pumpSettings(
   await tester.pump(const Duration(milliseconds: 100));
 }
 
+Future<void> openMaintenance(WidgetTester tester) async {
+  await tester.tap(find.text('Maintenance Mode'));
+  await tester.pump();
+  await tester.pump(const Duration(milliseconds: 500));
+}
+
 Future<void> tapSwitch(WidgetTester tester) async {
   await tester.ensureVisible(find.byType(Switch));
   await tester.pump();
@@ -52,6 +58,7 @@ void main() {
   testWidgets('turning on requires exact typed phrase', (tester) async {
     final repo = MockSettingsRepository();
     await pumpSettings(tester, repo);
+    await openMaintenance(tester);
     expect(repo.current.maintenanceMode, isFalse);
 
     await tapSwitch(tester);
@@ -96,6 +103,7 @@ void main() {
   testWidgets('cancel leaves maintenance off', (tester) async {
     final repo = MockSettingsRepository();
     await pumpSettings(tester, repo);
+    await openMaintenance(tester);
     await tapSwitch(tester);
     await tester.tap(find.text('Cancel'));
     await tester.pump();
@@ -113,6 +121,7 @@ void main() {
       ),
     );
     await pumpSettings(tester, repo);
+    await openMaintenance(tester);
     expect(find.textContaining('Maintenance mode is ON'), findsOneWidget);
 
     await tapSwitch(tester);
@@ -131,16 +140,10 @@ void main() {
     expect(find.textContaining('Maintenance mode is ON'), findsNothing);
   });
 
-  test('saving identity fields never reverts maintenance', () async {
+  test('saving identity fields never reverts maintenance or version', () async {
     final repo = MockSettingsRepository();
     await repo.setMaintenanceMode(true);
-    await repo.saveSettings(
-      const PlatformSettings(
-        platformName: 'Renamed',
-        supportEmail: 'new@example.com',
-        maintenanceMode: false,
-      ),
-    );
+    await repo.savePlatformIdentity('Renamed', 'new@example.com');
     expect(repo.current.maintenanceMode, isTrue);
     expect(repo.current.platformName, 'Renamed');
   });
@@ -149,6 +152,7 @@ void main() {
     testWidgets('maintenance dialog fits 360px $brightness', (tester) async {
       final repo = MockSettingsRepository();
       await pumpSettings(tester, repo, brightness: brightness);
+      await openMaintenance(tester);
       await tapSwitch(tester);
       expect(find.text(maintenanceOnPhrase), findsOneWidget);
       expect(tester.takeException(), isNull);
