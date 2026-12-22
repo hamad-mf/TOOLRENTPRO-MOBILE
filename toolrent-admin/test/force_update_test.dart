@@ -34,8 +34,9 @@ Future<void> pumpSettings(
             ? AppTheme.lightTheme
             : AppTheme.darkTheme,
         builder: (context, child) => MediaQuery(
-          data: MediaQuery.of(context)
-              .copyWith(textScaler: TextScaler.linear(textScale)),
+          data: MediaQuery.of(
+            context,
+          ).copyWith(textScaler: TextScaler.linear(textScale)),
           child: child!,
         ),
         home: const Scaffold(body: SettingsScreen()),
@@ -46,10 +47,18 @@ Future<void> pumpSettings(
   await tester.pump(const Duration(milliseconds: 100));
 }
 
-// Field order on the settings screen: platform name, support
-// email, latest shop app version, update link.
-Finder versionField() => find.byType(TextField).at(2);
-Finder urlField() => find.byType(TextField).at(3);
+Future<void> openVersionManagement(WidgetTester tester) async {
+  await tester.ensureVisible(find.text('Version Management'));
+  await tester.pump();
+  await tester.tap(find.text('Version Management'));
+  await tester.pump();
+  await tester.pump(const Duration(milliseconds: 500));
+}
+
+// Field order on the Version Management screen: latest shop
+// app version, update link.
+Finder versionField() => find.byType(TextField).at(0);
+Finder urlField() => find.byType(TextField).at(1);
 
 Future<void> tapSave(WidgetTester tester) async {
   await tester.ensureVisible(find.text('Save Changes'));
@@ -108,15 +117,7 @@ void main() {
     test('save stores version/link, never reverts maintenance', () async {
       final repo = MockSettingsRepository();
       await repo.setMaintenanceMode(true);
-      await repo.saveSettings(
-        const PlatformSettings(
-          platformName: 'ToolRent Pro',
-          supportEmail: 'support@toolrent.com',
-          maintenanceMode: false,
-          shopAppVersion: '9.9.9+99',
-          shopAppUpdateUrl: 'https://example.com/update',
-        ),
-      );
+      await repo.saveShopAppUpdate('9.9.9+99', 'https://example.com/update');
       expect(repo.current.maintenanceMode, isTrue);
       expect(repo.current.shopAppVersion, '9.9.9+99');
       expect(repo.current.shopAppUpdateUrl, 'https://example.com/update');
@@ -160,6 +161,7 @@ void main() {
         ),
       );
       await pumpSettings(tester, repo);
+      await openVersionManagement(tester);
       expect(find.text('Shop App Update'), findsOneWidget);
       expect(find.text('1.2.3+4'), findsOneWidget);
       expect(find.text('https://example.com/update'), findsOneWidget);
@@ -169,6 +171,7 @@ void main() {
     testWidgets('valid version + https link saves', (tester) async {
       final repo = MockSettingsRepository();
       await pumpSettings(tester, repo);
+      await openVersionManagement(tester);
       await tester.ensureVisible(versionField());
       await tester.enterText(versionField(), '9.9.9+99');
       await tester.enterText(urlField(), 'https://example.com/update');
@@ -184,6 +187,7 @@ void main() {
     ) async {
       final repo = MockSettingsRepository();
       await pumpSettings(tester, repo);
+      await openVersionManagement(tester);
       await tester.ensureVisible(versionField());
       await tester.enterText(versionField(), '1.0');
       await tester.pump();
@@ -195,6 +199,7 @@ void main() {
     testWidgets('non-https link blocks save with inline error', (tester) async {
       final repo = MockSettingsRepository();
       await pumpSettings(tester, repo);
+      await openVersionManagement(tester);
       await tester.ensureVisible(versionField());
       await tester.enterText(versionField(), '1.0.0+1');
       await tester.enterText(urlField(), 'http://example.com');
@@ -213,6 +218,7 @@ void main() {
     ) async {
       final repo = MockSettingsRepository();
       await pumpSettings(tester, repo);
+      await openVersionManagement(tester);
       await tester.ensureVisible(versionField());
       await tester.enterText(versionField(), '9.9.9+99');
       await tester.pump();
@@ -226,6 +232,7 @@ void main() {
     testWidgets('version without link: Save Anyway stores it', (tester) async {
       final repo = MockSettingsRepository();
       await pumpSettings(tester, repo);
+      await openVersionManagement(tester);
       await tester.ensureVisible(versionField());
       await tester.enterText(versionField(), '9.9.9+99');
       await tester.pump();
@@ -248,6 +255,7 @@ void main() {
         ),
       );
       await pumpSettings(tester, repo);
+      await openVersionManagement(tester);
       await tester.ensureVisible(versionField());
       await tester.enterText(versionField(), '9.9.9+99');
       await tester.enterText(urlField(), 'https://example.com/update');
@@ -268,6 +276,7 @@ void main() {
           brightness: brightness,
           textScale: 1.5,
         );
+        await openVersionManagement(tester);
         await tester.ensureVisible(find.text('Shop App Update'));
         await tester.pump();
         expect(find.text('Shop App Update'), findsOneWidget);

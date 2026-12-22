@@ -68,11 +68,18 @@ class PlatformSettings {
 abstract class SettingsRepository {
   Stream<PlatformSettings> watchSettings();
 
-  /// Saves platform identity + Shop App Update fields only.
-  /// Maintenance mode is deliberately excluded so saving the
-  /// form can never silently revert a maintenance toggle made
-  /// (or confirmed) separately.
-  Future<void> saveSettings(PlatformSettings settings);
+  /// Saves platform identity fields only (partial merge).
+  /// Version, update link and maintenance mode are deliberately
+  /// excluded so saving this section can never silently revert
+  /// a change made in another section.
+  Future<void> savePlatformIdentity(String platformName, String supportEmail);
+
+  /// Saves Shop App Update (force-update) fields only (partial
+  /// merge). Identity and maintenance mode are never touched.
+  Future<void> saveShopAppUpdate(
+    String shopAppVersion,
+    String shopAppUpdateUrl,
+  );
 
   /// Persists the maintenance flag immediately, on its own.
   /// Turning it on hard-blocks the Shop app for every shop user.
@@ -94,12 +101,22 @@ class FirestoreSettingsRepository implements SettingsRepository {
   }
 
   @override
-  Future<void> saveSettings(PlatformSettings settings) {
+  Future<void> savePlatformIdentity(String platformName, String supportEmail) {
     return _doc.set({
-      'platformName': settings.platformName,
-      'supportEmail': settings.supportEmail,
-      'shopAppVersion': settings.shopAppVersion,
-      'shopAppUpdateUrl': settings.shopAppUpdateUrl,
+      'platformName': platformName,
+      'supportEmail': supportEmail,
+      'updatedAt': FieldValue.serverTimestamp(),
+    }, SetOptions(merge: true));
+  }
+
+  @override
+  Future<void> saveShopAppUpdate(
+    String shopAppVersion,
+    String shopAppUpdateUrl,
+  ) {
+    return _doc.set({
+      'shopAppVersion': shopAppVersion,
+      'shopAppUpdateUrl': shopAppUpdateUrl,
       'updatedAt': FieldValue.serverTimestamp(),
     }, SetOptions(merge: true));
   }
@@ -134,10 +151,28 @@ class MockSettingsRepository implements SettingsRepository {
   }
 
   @override
-  Future<void> saveSettings(PlatformSettings settings) async {
-    // Identity + update fields only, mirroring the Firestore
-    // implementation: maintenanceMode is never touched here.
-    _settings = settings.copyWith(maintenanceMode: _settings.maintenanceMode);
+  Future<void> savePlatformIdentity(
+    String platformName,
+    String supportEmail,
+  ) async {
+    // Identity fields only, mirroring the Firestore partial
+    // merge: version/link/maintenance are never touched here.
+    _settings = _settings.copyWith(
+      platformName: platformName,
+      supportEmail: supportEmail,
+    );
+    _emit();
+  }
+
+  @override
+  Future<void> saveShopAppUpdate(
+    String shopAppVersion,
+    String shopAppUpdateUrl,
+  ) async {
+    _settings = _settings.copyWith(
+      shopAppVersion: shopAppVersion,
+      shopAppUpdateUrl: shopAppUpdateUrl,
+    );
     _emit();
   }
 

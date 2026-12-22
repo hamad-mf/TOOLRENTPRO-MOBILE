@@ -4,8 +4,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../shared/providers/theme_provider.dart';
 import '../../../auth/domain/gate_logic.dart';
 import '../../../auth/domain/session.dart';
-import '../../../auth/presentation/providers/auth_provider.dart';
 import '../../../customers/presentation/screens/customers_screen.dart';
+import '../../../notifications/presentation/providers/notification_provider.dart';
 import '../../../inventory/presentation/screens/tools_screen.dart';
 import '../../../rentals/presentation/screens/rentals_screen.dart';
 import 'dashboard_screen.dart';
@@ -29,6 +29,15 @@ class _MainShellState extends ConsumerState<MainShell> {
     final theme = Theme.of(context);
     final themeMode = ref.watch(themeNotifierProvider);
     final session = widget.session;
+    // Push registration for this admitted session (permission
+    // prompt + FCM token -> shops/{id}/devices). Void provider:
+    // never affects rendering, service dedupes repeat calls.
+    ref.watch(
+      notificationRegistrationProvider((
+        uid: session.user.id,
+        shopId: session.shop.id,
+      )),
+    );
     final tabs = visibleTabs(
       role: session.role,
       features: session.shop.features,
@@ -159,7 +168,13 @@ class _MainShellState extends ConsumerState<MainShell> {
           ElevatedButton(
             onPressed: () async {
               Navigator.pop(context);
-              await ref.read(authRepositoryProvider).signOut();
+              // Deletes the device doc first (best effort) so
+              // this phone stops receiving the shop's pushes.
+              await signOutWithDeviceCleanup(
+                ref,
+                uid: widget.session.user.id,
+                shopId: widget.session.shop.id,
+              );
             },
             child: const Text('Sign Out'),
           ),

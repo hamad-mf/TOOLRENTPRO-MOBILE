@@ -81,6 +81,11 @@ function getDb() {
   return admin ? admin.firestore(adminApp) : null;
 }
 
+function getMessaging() {
+  const admin = getAdmin();
+  return admin ? admin.messaging(adminApp) : null;
+}
+
 function serverTimestamp() {
   const admin = getAdmin();
   return admin ? admin.firestore.FieldValue.serverTimestamp() : null;
@@ -119,6 +124,7 @@ module.exports = {
   isConfigured,
   getAuth,
   getDb,
+  getMessaging,
   serverTimestamp,
   sendPasswordResetEmail,
   hasWebApiKey,

@@ -18,9 +18,9 @@ import 'package:toolrent_admin/shared/widgets/buttons/secondary_button.dart';
 
 /// Regression tests for the overflows seen on a phone-width emulator:
 /// dashboard metric cards bottom-overflowed and the half-width
-/// "Save Changes" button right-overflowed. Also covers Settings cards
-/// shrink-wrapping narrower than their siblings, and guards that no
-/// subscription-tier UI remains in Settings or the shop form.
+/// "Save Changes" button right-overflowed. Also covers Settings menu
+/// cards shrink-wrapping narrower than their siblings, and guards
+/// that no subscription-tier UI remains in Settings or the shop form.
 ///
 /// Screens now read live Firebase-backed providers, so tests override
 /// them with the in-memory mock repositories (seed: 6 shops, 5 active
@@ -82,34 +82,43 @@ void main() {
       expect(find.text('Suspended (1)'), findsOneWidget);
     });
 
-    testWidgets('settings has no tier selector and fits at $size', (
+    testWidgets('settings menu has no tier selector and fits at $size', (
       tester,
     ) async {
       await pumpAt(tester, const SettingsScreen(), size: size);
       expect(tester.takeException(), isNull);
       expect(find.text('Platform Identity'), findsOneWidget);
-      expect(find.text('System Status'), findsOneWidget);
+      expect(find.text('Version Management'), findsOneWidget);
+      expect(find.text('Maintenance Mode'), findsOneWidget);
       expect(find.text('Service Account Key'), findsOneWidget);
+      // Last menu item may need a scroll at phone height.
+      await tester.scrollUntilVisible(find.text('Send Notifications'), 100);
+      await tester.pump();
+      expect(find.text('Send Notifications'), findsOneWidget);
+      expect(tester.takeException(), isNull);
       for (final label in ['Basic', 'Standard', 'Premium']) {
         expect(find.text(label), findsNothing);
       }
     });
 
-    testWidgets('settings cards are all the same full width at $size', (
+    testWidgets('settings menu cards are all the same full width at $size', (
       tester,
     ) async {
       await pumpAt(tester, const SettingsScreen(), size: size);
       expect(tester.takeException(), isNull);
-      // Platform Identity, Shop App Update, System Status and
-      // Service Account Key.
+      // Five menu items; ListView builds them all at these heights
+      // only if visible, so scroll the last into view first.
+      await tester.scrollUntilVisible(find.text('Send Notifications'), 100);
+      await tester.pump();
       final cards = find.byType(Card);
-      expect(cards, findsNWidgets(4));
+      expect(cards, findsWidgets);
       final widths = [
-        for (var i = 0; i < 4; i++) tester.getSize(cards.at(i)).width,
+        for (var i = 0; i < cards.evaluate().length; i++)
+          tester.getSize(cards.at(i)).width,
       ];
-      expect(widths[1], widths[0]);
-      expect(widths[2], widths[0]);
-      expect(widths[3], widths[0]);
+      for (final width in widths) {
+        expect(width, widths[0]);
+      }
       // Full available width (screen minus the 16px page padding).
       expect(widths[0], size.width - 32);
     });
@@ -149,7 +158,7 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('settings fits at 360 wide with 1.3x text', (tester) async {
+  testWidgets('settings menu fits at 360 wide with 1.3x text', (tester) async {
     await pumpAt(
       tester,
       const SettingsScreen(),
@@ -160,14 +169,13 @@ void main() {
     for (final label in ['Basic', 'Standard', 'Premium']) {
       expect(find.text(label), findsNothing);
     }
+    await tester.scrollUntilVisible(find.text('Send Notifications'), 100);
+    await tester.pump();
+    expect(tester.takeException(), isNull);
     final cards = find.byType(Card);
-    expect(cards, findsNWidgets(4));
+    expect(cards, findsWidgets);
     expect(
       tester.getSize(cards.at(1)).width,
-      tester.getSize(cards.at(0)).width,
-    );
-    expect(
-      tester.getSize(cards.at(2)).width,
       tester.getSize(cards.at(0)).width,
     );
   });

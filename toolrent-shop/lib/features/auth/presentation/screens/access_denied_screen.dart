@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../shared/widgets/buttons/primary_button.dart';
+import '../../../notifications/presentation/providers/notification_provider.dart';
 import '../providers/auth_provider.dart';
 
 /// Shown when a signed-in account cannot enter the Shop app:
@@ -61,7 +62,9 @@ class AccessDeniedScreen extends ConsumerWidget {
                     label: 'Sign Out',
                     icon: Icons.logout,
                     isFullWidth: true,
-                    onPressed: () => ref.read(authRepositoryProvider).signOut(),
+                    // Also removes this install's device doc
+                    // (best effort) before signing out.
+                    onPressed: () => signOutWithDeviceCleanup(ref),
                   ),
                 ],
               ),

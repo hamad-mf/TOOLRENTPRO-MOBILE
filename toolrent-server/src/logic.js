@@ -211,6 +211,55 @@ function validateUploadInput(body) {
   return { value: { imageBase64, name, imageType, byteLength: buf.length } };
 }
 
+const MAX_NOTIFICATION_TITLE = 100;
+const MAX_NOTIFICATION_BODY = 500;
+const MAX_NOTIFICATION_SHOPS = 500;
+
+/**
+ * Validate POST /notifications/send body { title, body, all?, shopIds? }.
+ * Exactly one target mode: all === true XOR a non-empty shopIds array.
+ * Returns { value: { title, body, all, shopIds } } (shopIds deduped,
+ * empty when all is true) or { error: 'invalid-notification', message }.
+ */
+function validateNotificationInput(body) {
+  const invalid = (message) => ({ error: 'invalid-notification', message });
+  if (!isPlainObject(body)) {
+    return invalid('Request body must be a JSON object.');
+  }
+  const title = typeof body.title === 'string' ? body.title.trim() : '';
+  if (!title || title.length > MAX_NOTIFICATION_TITLE) {
+    return invalid(`title is required (1-${MAX_NOTIFICATION_TITLE} characters).`);
+  }
+  const text = typeof body.body === 'string' ? body.body.trim() : '';
+  if (!text || text.length > MAX_NOTIFICATION_BODY) {
+    return invalid(`body is required (1-${MAX_NOTIFICATION_BODY} characters).`);
+  }
+  if (body.all !== undefined && typeof body.all !== 'boolean') {
+    return invalid('all must be a boolean.');
+  }
+  let shopIds = [];
+  if (body.shopIds !== undefined) {
+    if (!Array.isArray(body.shopIds)) {
+      return invalid('shopIds must be an array of shop ids.');
+    }
+    for (const id of body.shopIds) {
+      if (typeof id !== 'string' || !id.trim()) {
+        return invalid('shopIds must contain only non-empty shop id strings.');
+      }
+      const trimmed = id.trim();
+      if (!shopIds.includes(trimmed)) shopIds.push(trimmed);
+    }
+    if (shopIds.length > MAX_NOTIFICATION_SHOPS) {
+      return invalid(`shopIds is capped at ${MAX_NOTIFICATION_SHOPS} shops.`);
+    }
+  }
+  const all = body.all === true;
+  if (all === (shopIds.length > 0)) {
+    return invalid('Provide exactly one of: all: true, or a non-empty shopIds array.');
+  }
+  return { value: { title, body: text, all, shopIds: all ? [] : shopIds } };
+}
+
 module.exports = {
   ROLES,
   SHOP_ASSIGNABLE_ROLES,
@@ -225,4 +274,8 @@ module.exports = {
   MAX_IMAGE_BYTES,
   detectImageType,
   validateUploadInput,
+  MAX_NOTIFICATION_TITLE,
+  MAX_NOTIFICATION_BODY,
+  MAX_NOTIFICATION_SHOPS,
+  validateNotificationInput,
 };

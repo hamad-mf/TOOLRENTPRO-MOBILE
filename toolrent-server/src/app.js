@@ -136,6 +136,16 @@ function requireShopMember(callerResolver, shopChecker) {
   });
 }
 
+/** Push notifications: active super-admin only (authMiddleware checks active). */
+function requireSuperAdmin(callerResolver) {
+  return authMiddleware(callerResolver, async (caller) => {
+    if (caller.role !== 'super-admin') {
+      return { status: 403, error: 'forbidden', message: 'Only super admins can send notifications.' };
+    }
+    return null;
+  });
+}
+
 async function loadTarget(db, uid) {
   const snap = await db.collection('users').doc(uid).get();
   if (!snap.exists) return null;
@@ -189,6 +199,69 @@ function handleThrown(res, err) {
   }
   console.error('[toolrent-server] Unexpected error:', err && err.code ? err.code : err);
   return fail(res, 500, 'internal', 'Something went wrong. Try again.');
+}
+
+// FCM error codes meaning the registration token is dead and its device
+// doc should be deleted so future sends do not retry it.
+const INVALID_TOKEN_CODES = new Set([
+  'messaging/registration-token-not-registered',
+  'messaging/invalid-registration-token',
+]);
+
+const NOTIFICATION_BATCH_SIZE = 500; // sendEachForMulticast token cap.
+
+/** Injectable option may be the object itself or a factory returning it. */
+function resolveInjectable(value, fallback) {
+  if (value === undefined || value === null) return fallback();
+  return typeof value === 'function' ? value() : value;
+}
+
+/**
+ * Shops actually targeted: existing + active only. Unknown or suspended
+ * shop ids in a selected send are skipped, never an error.
+ */
+async function collectTargetShopIds(db, { all, shopIds }) {
+  if (all) {
+    const snap = await db.collection('shops').where('active', '==', true).get();
+    return snap.docs.map((doc) => doc.id);
+  }
+  const snaps = await Promise.all(
+    shopIds.map((id) => db.collection('shops').doc(id).get())
+  );
+  return shopIds.filter((id, i) => snaps[i].exists && snaps[i].data().active === true);
+}
+
+/**
+ * Deduped FCM tokens across the target shops' devices subcollections.
+ * Returns a Map token -> [device doc refs] so a dead token can be
+ * deleted from every shop doc that still holds it.
+ */
+async function collectDeviceTokens(db, targetShopIds) {
+  const byToken = new Map();
+  for (const shopId of targetShopIds) {
+    const snap = await db.collection('shops').doc(shopId).collection('devices').get();
+    for (const doc of snap.docs) {
+      const data = doc.data() || {};
+      const token = typeof data.token === 'string' ? data.token.trim() : '';
+      if (!token) continue;
+      if (!byToken.has(token)) byToken.set(token, []);
+      byToken.get(token).push(doc.ref);
+    }
+  }
+  return byToken;
+}
+
+/** True for FCM credential/permission failures (setup problem, not retryable). */
+function isMessagingPermissionError(err) {
+  const code = err && typeof err.code === 'string' ? err.code : '';
+  return (
+    code === 'messaging/mismatched-credential' ||
+    code.includes('permission') ||
+    code.includes('unauthorized') ||
+    code.includes('unauthenticated') ||
+    code === 'messaging/third-party-auth-error' ||
+    code === 'messaging/sender-id-mismatch'
+  );
 }
 
 function createApp(options = {}) {
@@ -455,6 +528,98 @@ function createApp(options = {}) {
 
   app.use('/staff', staff);
 
+  // ---- Push notification (super-admin only, via FCM) ----------------------
+  // Body: { title, body, all: true } or { title, body, shopIds: [...] }.
+  // Sends to every device token under the targeted active shops'
+  // devices subcollections. Zero devices is a 200 with zero counts —
+  // the admin UI explains that no shop device is registered yet.
+  app.post(
+    '/notifications/send',
+    rateLimiter({ windowMs: 60_000, max: 10 }),
+    requireSuperAdmin(callerResolver),
+    async (req, res) => {
+      const parsed = logic.validateNotificationInput(req.body);
+      if (parsed.error) return fail(res, 400, parsed.error, parsed.message);
+      const { title, body, all, shopIds } = parsed.value;
+
+      const db = resolveInjectable(options.db, () => fb.getDb());
+      const messaging = resolveInjectable(options.messaging, () => fb.getMessaging());
+      if (!db || !messaging) {
+        return fail(res, 503, 'server-not-configured',
+          'Server is not configured yet (missing Firebase credentials).');
+      }
+
+      try {
+        const targetShopIds = await collectTargetShopIds(db, { all, shopIds });
+        const byToken = await collectDeviceTokens(db, targetShopIds);
+        const tokens = [...byToken.keys()];
+
+        let sent = 0;
+        let failed = 0;
+        let invalidRemoved = 0;
+
+        for (let i = 0; i < tokens.length; i += NOTIFICATION_BATCH_SIZE) {
+          const batch = tokens.slice(i, i + NOTIFICATION_BATCH_SIZE);
+          let result;
+          try {
+            result = await messaging.sendEachForMulticast({
+              tokens: batch,
+              notification: { title, body },
+              android: {
+                priority: 'high',
+                notification: { channelId: 'toolrent_notifications' },
+              },
+              data: { type: 'custom' },
+            });
+          } catch (err) {
+            // Never leak FCM internals; log the code class only.
+            console.error('[toolrent-server] FCM send failed:', err && err.code ? err.code : 'unknown-error');
+            if (isMessagingPermissionError(err)) {
+              return fail(res, 502, 'notification-send-failed',
+                'Notification send failed. Check that the Firebase Cloud Messaging API is enabled for this project and that the server service account has permission to send FCM messages.');
+            }
+            return fail(res, 502, 'notification-send-failed',
+              'Notification send failed. Try again.');
+          }
+
+          const responses = (result && result.responses) || [];
+          for (let j = 0; j < batch.length; j += 1) {
+            const response = responses[j];
+            if (response && response.success) {
+              sent += 1;
+              continue;
+            }
+            const code = response && response.error && response.error.code;
+            if (INVALID_TOKEN_CODES.has(code)) {
+              // Dead token: delete every device doc holding it.
+              for (const ref of byToken.get(batch[j]) || []) {
+                try {
+                  await ref.delete();
+                  invalidRemoved += 1;
+                } catch (err) {
+                  console.error('[toolrent-server] Invalid device doc delete failed:',
+                    err && err.code ? err.code : 'unknown-error');
+                }
+              }
+            } else {
+              failed += 1;
+            }
+          }
+        }
+
+        return res.json({
+          targetShops: targetShopIds.length,
+          devices: tokens.length,
+          sent,
+          failed,
+          invalidRemoved,
+        });
+      } catch (err) {
+        return handleThrown(res, err);
+      }
+    }
+  );
+
   app.use((req, res) => fail(res, 404, 'not-found', 'Route not found.'));
 
   // JSON body parse errors etc.
@@ -471,4 +636,4 @@ function createApp(options = {}) {
   return app;
 }
 
-module.exports = { createApp, rateLimiter };
+module.exports = { createApp, rateLimiter, requireSuperAdmin };
