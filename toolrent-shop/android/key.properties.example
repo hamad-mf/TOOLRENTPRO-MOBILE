@@ -1,0 +1,11 @@
+# Template only -- copy this file to android/key.properties and
+# fill in the real values on your machine. key.properties and the
+# keystore are gitignored; NEVER commit them or send them to
+# anyone (including Muse). Full steps: ../RELEASE.md
+#
+# storeFile: absolute path to the upload keystore, OUTSIDE the
+# repo. Use forward slashes on Windows so nothing needs escaping.
+storeFile=E:/WORKS/toolrent-upload-keystore.jks
+storePassword=PUT_YOUR_KEYSTORE_PASSWORD_HERE
+keyAlias=upload
+keyPassword=PUT_YOUR_KEY_PASSWORD_HERE
