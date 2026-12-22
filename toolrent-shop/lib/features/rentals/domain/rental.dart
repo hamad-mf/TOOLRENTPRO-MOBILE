@@ -111,7 +111,6 @@ class Rental {
     required this.dueAt,
     this.returnedAt,
     this.status = RentalStatus.active,
-    this.deposit = 0,
     this.discount = 0,
     this.advancePaid = 0,
     this.otherCharges = 0,
@@ -147,8 +146,6 @@ class Rental {
   final DateTime? returnedAt;
   final RentalStatus status;
 
-  /// Refundable security deposit, held separately from the charge.
-  final double deposit;
   final double discount;
 
   /// Collected at checkout; also the first entry in [payments].
@@ -205,7 +202,6 @@ class Rental {
       other.dueAt == dueAt &&
       other.returnedAt == returnedAt &&
       other.status == status &&
-      other.deposit == deposit &&
       other.discount == discount &&
       other.advancePaid == advancePaid &&
       other.otherCharges == otherCharges &&
@@ -245,7 +241,6 @@ class Rental {
     dueAt,
     returnedAt,
     status,
-    deposit,
     discount,
     advancePaid,
     otherCharges,
@@ -284,7 +279,6 @@ class Rental {
           DateTime.fromMillisecondsSinceEpoch(0),
       returnedAt: parseRentalDate(map['returnedAt']),
       status: RentalStatus.fromValue(map['status'] as String?),
-      deposit: (map['deposit'] as num?)?.toDouble() ?? 0,
       discount: (map['discount'] as num?)?.toDouble() ?? 0,
       advancePaid: (map['advancePaid'] as num?)?.toDouble() ?? 0,
       otherCharges: (map['otherCharges'] as num?)?.toDouble() ?? 0,

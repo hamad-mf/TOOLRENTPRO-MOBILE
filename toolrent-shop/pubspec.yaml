@@ -24,12 +24,23 @@ dependencies:
   # Tap-to-call / WhatsApp from customer detail. 6.3.x line
   # resolves on Dart 3.11 / Flutter 3.41.
   url_launcher: ^6.3.2
+  # PDF invoice (Phase 5). Latest pdf 3.13+/printing 5.15+ need
+  # Dart 3.12; these ranges resolve to pdf 3.12.x / printing 5.14.x
+  # on Dart 3.11 / Flutter 3.41. Upgrade with the toolchain.
+  pdf: '>=3.11.0 <3.13.0'
+  printing: '>=5.13.0 <5.15.0'
 
   # Firebase (project: toolrent-pro) - 4.x/6.x/6.x line is the
   # latest compatible with Dart 3.11; upgrade together with admin.
   firebase_core: ^4.15.2
   firebase_auth: ^6.7.1
   cloud_firestore: ^6.10.2
+
+# pdf 3.12 caps archive <4.1, but image 4.11+ calls archive APIs
+# added after that (decodeLazy) and fails to compile. Keep image on
+# the 4.10 line until pdf/printing move up with Dart 3.12.
+dependency_overrides:
+  image: '>=4.1.0 <4.11.0'
 
 dev_dependencies:
   flutter_test:

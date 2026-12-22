@@ -6,10 +6,12 @@ import '../../../auth/domain/gate_logic.dart';
 import '../../../auth/domain/session.dart';
 import '../../../auth/domain/shop.dart';
 import '../../../inventory/presentation/screens/categories_screen.dart';
+import '../../../reports/presentation/screens/reports_screen.dart';
+import '../../../shop/presentation/screens/my_shop_screen.dart';
 import '../../../staff/presentation/screens/staff_screen.dart';
 
-/// More tab: staff (owner), reports, my shop, theme.
-/// Entries are placeholders until their phases land.
+/// More tab: staff (owner), categories, reports (owner/manager),
+/// my shop, theme.
 class MoreScreen extends ConsumerWidget {
   const MoreScreen({super.key, required this.session});
 
@@ -69,11 +71,18 @@ class MoreScreen extends ConsumerWidget {
                 const Divider(height: 1),
               ],
               if (canViewReports(session.role, shop.features)) ...[
-                const ListTile(
-                  leading: Icon(Icons.bar_chart_outlined),
-                  title: Text('Reports'),
-                  subtitle: Text('Revenue & utilisation — Phase 5'),
-                  trailing: Icon(Icons.chevron_right),
+                ListTile(
+                  leading: const Icon(Icons.bar_chart_outlined),
+                  title: const Text('Reports'),
+                  subtitle: const Text(
+                    'Revenue, utilization, overdue & pending',
+                  ),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: () => Navigator.of(context).push(
+                    MaterialPageRoute(
+                      builder: (_) => ReportsScreen(session: session),
+                    ),
+                  ),
                 ),
                 const Divider(height: 1),
               ],
@@ -85,6 +94,11 @@ class MoreScreen extends ConsumerWidget {
                   'Tools ${shop.currentToolsCount}/${shop.maxTools}',
                 ),
                 trailing: const Icon(Icons.chevron_right),
+                onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute(
+                    builder: (_) => MyShopScreen(session: session),
+                  ),
+                ),
               ),
             ],
           ),

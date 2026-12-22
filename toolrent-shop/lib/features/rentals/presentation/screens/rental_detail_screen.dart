@@ -9,6 +9,8 @@ import '../../../auth/domain/session.dart';
 import '../../../customers/domain/customer_logic.dart'
     show formatIndianPhone, normalizeIndianPhone;
 import '../../../inventory/presentation/widgets/tool_photo.dart';
+import '../../../invoice/data/invoice_pdf.dart';
+import '../../../invoice/domain/invoice_data.dart';
 import '../../data/rental_repository.dart';
 import '../../domain/rental.dart';
 import '../../domain/rental_logic.dart';
@@ -213,12 +215,6 @@ class RentalDetailScreen extends ConsumerWidget {
                   formatRupees(rental.balanceDue),
                   bold: true,
                 ),
-                if (rental.deposit > 0)
-                  _moneyRow(
-                    context,
-                    'Deposit held (refundable)',
-                    formatRupees(rental.deposit),
-                  ),
                 if (rental.status == RentalStatus.cancelled &&
                     rental.amountPaid > 0)
                   Padding(
@@ -268,6 +264,36 @@ class RentalDetailScreen extends ConsumerWidget {
           '${rental.cancelledBy.isEmpty ? '' : '\nCancelled by ${rental.cancelledBy}'}',
           style: theme.textTheme.bodySmall,
         ),
+        if (canGenerateInvoice(
+          role: role,
+          features: session.shop.features,
+          status: rental.status,
+        )) ...[
+          const SizedBox(height: 24),
+          Row(
+            children: [
+              Expanded(
+                child: FilledButton.icon(
+                  onPressed: () => _shareInvoice(context, rental),
+                  icon: const Icon(Icons.share_outlined),
+                  label: Text(
+                    rental.status == RentalStatus.returned
+                        ? 'Share Invoice'
+                        : 'Share Estimate',
+                  ),
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: OutlinedButton.icon(
+                  onPressed: () => _printInvoice(context, rental),
+                  icon: const Icon(Icons.print_outlined),
+                  label: const Text('Print / Save PDF'),
+                ),
+              ),
+            ],
+          ),
+        ],
         if (canProcess) ...[
           const SizedBox(height: 24),
           if (rental.status == RentalStatus.active)
@@ -349,6 +375,41 @@ class RentalDetailScreen extends ConsumerWidget {
     );
   }
 
+  InvoiceData _invoice(Rental rental) => buildInvoice(
+    rental: rental,
+    shop: session.shop,
+    supportEmail: session.settings.supportEmail,
+    generatedAt: DateTime.now(),
+  );
+
+  Future<void> _shareInvoice(BuildContext context, Rental rental) async {
+    try {
+      await shareInvoicePdf(_invoice(rental));
+    } catch (_) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Could not generate the invoice PDF. Try again.'),
+          ),
+        );
+      }
+    }
+  }
+
+  Future<void> _printInvoice(BuildContext context, Rental rental) async {
+    try {
+      await printInvoicePdf(_invoice(rental));
+    } catch (_) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Could not generate the invoice PDF. Try again.'),
+          ),
+        );
+      }
+    }
+  }
+
   Future<void> _openReturn(BuildContext context, Rental rental) async {
     final message = await Navigator.of(context).push<String>(
       MaterialPageRoute(
@@ -402,8 +463,7 @@ class RentalDetailScreen extends ConsumerWidget {
           : 'Cancel rental?',
       body:
           '"${rental.toolName}" goes back to Available.'
-          '${rental.amountPaid > 0 ? ' ${formatRupees(rental.amountPaid)} was collected — refund the customer separately.' : ''}'
-          '${rental.deposit > 0 ? ' Deposit ${formatRupees(rental.deposit)} must also be returned.' : ''}',
+          '${rental.amountPaid > 0 ? ' ${formatRupees(rental.amountPaid)} was collected — refund the customer separately.' : ''}',
       confirmLabel: 'Cancel Rental',
     );
     if (!confirmed || !context.mounted) return;
