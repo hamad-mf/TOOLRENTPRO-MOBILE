@@ -74,8 +74,16 @@ service cloud.firestore {
     match /users/{uid} {
       // Own profile is always readable (the apps need it to explain
       // deactivation / access-denied), even when inactive.
+      // Phase 2 (Shop app staff list): an active shop owner may also
+      // read the profiles of users in their own shop, while the shop
+      // is active. Writes still go through the ToolRent server
+      // (Admin SDK bypasses rules) — never direct client writes.
       allow read: if isSuperAdmin()
-        || (signedIn() && request.auth.uid == uid);
+        || (signedIn() && request.auth.uid == uid)
+        || (isActiveUser()
+            && profile().role == 'shop-admin'
+            && resource.data.shopId == myShopId()
+            && shopIsActive(myShopId()));
       // Only super admins create/delete users. In the admin app this
       // happens together with the Auth account via the Admin API.
       allow create, delete: if isSuperAdmin();

@@ -5,6 +5,7 @@ import '../../../../shared/providers/theme_provider.dart';
 import '../../../auth/domain/gate_logic.dart';
 import '../../../auth/domain/session.dart';
 import '../../../auth/domain/shop.dart';
+import '../../../staff/presentation/screens/staff_screen.dart';
 
 /// More tab: staff (owner), reports, my shop, theme.
 /// Entries are placeholders until their phases land.
@@ -37,14 +38,18 @@ class MoreScreen extends ConsumerWidget {
           child: Column(
             children: [
               if (canManageStaff(session.role)) ...[
-                const ListTile(
-                  leading: Icon(Icons.group_outlined),
-                  title: Text('Staff'),
-                  subtitle: Text(
-                    'Add/edit/delete staff — Phase 2 '
-                    '(via ToolRent server)',
+                ListTile(
+                  leading: const Icon(Icons.group_outlined),
+                  title: const Text('Staff'),
+                  subtitle: const Text(
+                    'Add, edit, disable or delete staff logins',
                   ),
-                  trailing: Icon(Icons.chevron_right),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: () => Navigator.of(context).push(
+                    MaterialPageRoute(
+                      builder: (_) => StaffScreen(session: session),
+                    ),
+                  ),
                 ),
                 const Divider(height: 1),
               ],
