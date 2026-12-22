@@ -3,7 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:toolrent_shop/shared/widgets/branding/toolrent_logo.dart';
 
 void main() {
-  testWidgets('logo renders from base64 asset in both themes',
+  testWidgets('logo renders from PNG asset in both themes',
       (tester) async {
     tester.view.physicalSize = const Size(360, 800);
     tester.view.devicePixelRatio = 1;

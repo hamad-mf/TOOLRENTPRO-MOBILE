@@ -68,7 +68,6 @@ flutter:
     # so the repo stays text-only; decoded at runtime. Includes
     # rupee sign, punctuation and Malayalam fallback glyphs.
     - assets/fonts/
-    # Approved logo (white tools on #0361EB), base64 so the repo
-    # stays text-only; decoded at runtime, and tool/
-    # generate_icons.dart builds the launcher icons from it.
-    - assets/logo.png.b64
+    # Approved logo (white tools on #0361EB), proper PNG shown
+    # in-app on login and My Shop via Image.asset.
+    - assets/logo.png
