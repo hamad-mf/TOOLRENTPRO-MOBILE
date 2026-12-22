@@ -8,10 +8,15 @@ import '../../../../core/utils/currency.dart';
 import '../../../../shared/widgets/cards/metric_card.dart';
 import '../../../../shared/widgets/feedback/empty_state.dart';
 import '../../../auth/domain/session.dart';
+import '../../../auth/presentation/providers/auth_provider.dart';
+import '../../../inventory/domain/tool_item.dart';
 import '../../../inventory/presentation/providers/inventory_provider.dart';
+import '../../../rentals/domain/rental.dart';
 import '../../../rentals/domain/rental_logic.dart' show formatRentalDate;
 import '../../../rentals/presentation/providers/rental_provider.dart';
 import '../../../rentals/presentation/screens/rental_detail_screen.dart';
+import '../../data/report_pdf.dart';
+import '../../domain/report_export.dart';
 import '../../domain/report_logic.dart';
 
 /// Reports (owner + manager, Reports feature): period revenue,
@@ -28,6 +33,7 @@ class ReportsScreen extends ConsumerStatefulWidget {
 
 class _ReportsScreenState extends ConsumerState<ReportsScreen> {
   ReportPeriod _period = ReportPeriod.last30Days;
+  bool _exporting = false;
 
   @override
   Widget build(BuildContext context) {
@@ -56,13 +62,19 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
             period: _period,
             now: now,
           );
-          return _body(context, report, now);
+          return _body(context, report, now, rentals, tools);
         },
       ),
     );
   }
 
-  Widget _body(BuildContext context, ShopReport report, DateTime now) {
+  Widget _body(
+    BuildContext context,
+    ShopReport report,
+    DateTime now,
+    List<Rental> rentals,
+    List<ToolItem> tools,
+  ) {
     final theme = Theme.of(context);
     final dark = theme.brightness == Brightness.dark;
     final success = dark ? AppColors.successDark : AppColors.success;
@@ -89,6 +101,30 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
           selected: {_period},
           onSelectionChanged: (selection) =>
               setState(() => _period = selection.first),
+        ),
+        const SizedBox(height: 12),
+        Row(
+          children: [
+            Expanded(
+              child: OutlinedButton.icon(
+                onPressed: _exporting
+                    ? null
+                    : () => _export(rentals, tools, share: false),
+                icon: const Icon(Icons.picture_as_pdf_outlined),
+                label: Text(_exporting ? 'Generating…' : 'Export PDF'),
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: FilledButton.icon(
+                onPressed: _exporting
+                    ? null
+                    : () => _export(rentals, tools, share: true),
+                icon: const Icon(Icons.share_outlined),
+                label: Text(_exporting ? 'Generating…' : 'Share PDF'),
+              ),
+            ),
+          ],
         ),
         const SizedBox(height: 16),
         pair(
@@ -332,6 +368,101 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
         ),
       ),
     );
+  }
+
+  /// Asks for the export range (presets + custom), defaulting to
+  /// the period currently selected on screen.
+  Future<ReportRange?> _pickRange() async {
+    final now = DateTime.now();
+    final choice = await showDialog<Object>(
+      context: context,
+      builder: (context) => SimpleDialog(
+        title: const Text('Export report for'),
+        children: [
+          for (final period in ReportPeriod.values)
+            SimpleDialogOption(
+              onPressed: () => Navigator.pop(context, period),
+              child: Row(
+                children: [
+                  Icon(
+                    period == _period
+                        ? Icons.radio_button_checked
+                        : Icons.radio_button_unchecked,
+                    size: 20,
+                  ),
+                  const SizedBox(width: 12),
+                  Text(period.label),
+                ],
+              ),
+            ),
+          SimpleDialogOption(
+            onPressed: () => Navigator.pop(context, 'custom'),
+            child: const Row(
+              children: [
+                Icon(Icons.date_range_outlined, size: 20),
+                SizedBox(width: 12),
+                Text('Custom range…'),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+    if (!mounted || choice == null) return null;
+    if (choice is ReportPeriod) return reportRangeForPeriod(choice, now);
+    final today = DateTime(now.year, now.month, now.day);
+    final picked = await showDateRangePicker(
+      context: context,
+      firstDate: DateTime(2020),
+      lastDate: today.add(const Duration(days: 365)),
+      initialDateRange: DateTimeRange(
+        start: reportPeriodStart(_period, now),
+        end: today,
+      ),
+      helpText: 'Select report dates',
+    );
+    if (picked == null) return null;
+    return customReportRange(picked.start, picked.end);
+  }
+
+  Future<void> _export(
+    List<Rental> rentals,
+    List<ToolItem> tools, {
+    required bool share,
+  }) async {
+    final range = await _pickRange();
+    if (range == null || !mounted) return;
+    setState(() => _exporting = true);
+    try {
+      final now = DateTime.now();
+      final shop = ref.read(currentShopProvider).value ?? widget.session.shop;
+      final report = buildReportForRange(
+        rentals: rentals,
+        tools: tools,
+        range: range,
+        now: now,
+      );
+      final data = buildReportExport(
+        shop: shop,
+        report: report,
+        generatedAt: now,
+      );
+      if (share) {
+        await shareReportPdf(data);
+      } else {
+        await printReportPdf(data);
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Could not generate the report PDF. Try again.'),
+          ),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _exporting = false);
+    }
   }
 
   void _openRental(String rentalId) {

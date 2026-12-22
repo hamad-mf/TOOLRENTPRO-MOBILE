@@ -4,6 +4,44 @@ Shop-owner/staff app for ToolRent Pro. Package `com.toolrent.shop`,
 Android only for now. Same Firebase project as the Admin app
 (`toolrent-pro`), same design/theme, Riverpod + Material 3.
 
+## Shop contact + report PDF export (2026-12-22)
+
+- **Shop contact**: the Admin app now requires a shop **mobile
+  number** (email optional) when creating/editing a shop, stored
+  as `phone` / `phoneNormalized` / `email` on `shops/{id}`.
+  Shops created before this show a "No mobile" warning in the
+  Admin app until edited. In this app: **My Shop** shows the
+  contact (tap to call/mail), and the **invoice header** prints
+  shop name + mobile + email (omitted gracefully when unset).
+- **Report PDF export** (Reports screen, owner + manager):
+  **Export PDF** (print/save) and **Share PDF** buttons ask for
+  the range first — Today / 7 days / 30 days / This month
+  (default: the period selected on screen) or a **custom date
+  range** (both end days fully included). The PDF is multi-page
+  landscape: shop name + mobile + email, period, summary
+  (collected, billed, rentals started, returns, active, overdue,
+  pending balance, utilization), top tools, and a rentals table
+  (#, customer, tool, start, due/returned, status, total, paid,
+  balance) with a totals row. File name
+  `toolrent-report-YYYYMMDD-YYYYMMDD.pdf`. Same embedded Noto
+  fonts as the invoice (shared loader in `lib/core/pdf/`).
+- No Firestore rules or server change; no new packages.
+
+### Test checklist (Hamad)
+
+1. Merge the PR, `git pull` at the repo root.
+2. Admin app (`cd toolrent-admin`, `flutter pub get`,
+   `flutter run`): shops list shows **No mobile** on the test
+   shop → Edit → add mobile (required) + email (optional) →
+   Save. Try saving with an empty/invalid mobile — blocked.
+3. Shop app (`cd toolrent-shop`, `flutter pub get`,
+   `flutter run`): My Shop shows the mobile/email; open rental
+   #000001 → Share Invoice → header shows shop mobile + email.
+4. More → Reports → **Share PDF** → pick **Custom range** around
+   the test rental → check summary (Collected/Billed ₹750),
+   rentals table and totals row in the PDF. Try **Export PDF**
+   with the 30 days preset too.
+
 ## Phase 5 (reports + PDF invoice + My Shop, deposit removed)
 
 - **Deposit removed (Hamad, 2026-12-22)**: checkout/detail/return

@@ -34,6 +34,63 @@ DateTime reportPeriodStart(ReportPeriod period, DateTime now) {
   };
 }
 
+/// A report date range: [start] inclusive, [endExclusive]
+/// exclusive (local midnights), so a custom range picked as
+/// 1 Dec – 22 Dec covers all of 22 Dec.
+class ReportRange {
+  const ReportRange({
+    required this.start,
+    required this.endExclusive,
+    required this.label,
+  });
+
+  final DateTime start;
+  final DateTime endExclusive;
+  final String label;
+
+  /// Last included day (for display / file names).
+  DateTime get endInclusive => endExclusive.subtract(const Duration(days: 1));
+
+  bool contains(DateTime date) =>
+      !date.isBefore(start) && date.isBefore(endExclusive);
+
+  /// toolrent-report-YYYYMMDD-YYYYMMDD.pdf
+  String get fileName =>
+      'toolrent-report-${_stamp(start)}-${_stamp(endInclusive)}.pdf';
+
+  static String _stamp(DateTime date) =>
+      '${date.year.toString().padLeft(4, '0')}'
+      '${date.month.toString().padLeft(2, '0')}'
+      '${date.day.toString().padLeft(2, '0')}';
+}
+
+/// Range for a preset [period]: period start through today.
+ReportRange reportRangeForPeriod(ReportPeriod period, DateTime now) {
+  final today = DateTime(now.year, now.month, now.day);
+  return ReportRange(
+    start: reportPeriodStart(period, now),
+    endExclusive: today.add(const Duration(days: 1)),
+    label: period.label,
+  );
+}
+
+/// Range for a custom inclusive [start]–[end] day selection
+/// (order-insensitive; time-of-day ignored).
+ReportRange customReportRange(DateTime start, DateTime end) {
+  var first = DateTime(start.year, start.month, start.day);
+  var last = DateTime(end.year, end.month, end.day);
+  if (last.isBefore(first)) {
+    final swap = first;
+    first = last;
+    last = swap;
+  }
+  return ReportRange(
+    start: first,
+    endExclusive: last.add(const Duration(days: 1)),
+    label: 'Custom range',
+  );
+}
+
 class TopTool {
   const TopTool({
     required this.toolId,
@@ -86,6 +143,8 @@ class ShopReport {
     required this.overdueRentals,
     required this.pendingRentals,
     required this.last30Days,
+    required this.range,
+    required this.rentalsInRange,
   });
 
   final double collected;
@@ -111,6 +170,13 @@ class ShopReport {
   /// Collected per day, oldest → today (30 entries).
   final List<DayRevenue> last30Days;
 
+  /// The range this report was aggregated over.
+  final ReportRange range;
+
+  /// Non-cancelled rentals started in [range], oldest first
+  /// (the report PDF table rows).
+  final List<Rental> rentalsInRange;
+
   double get utilizationPercent =>
       totalTools == 0 ? 0 : rentedTools * 100 / totalTools;
 }
@@ -120,9 +186,22 @@ ShopReport buildReport({
   required List<ToolItem> tools,
   required ReportPeriod period,
   required DateTime now,
+}) => buildReportForRange(
+  rentals: rentals,
+  tools: tools,
+  range: reportRangeForPeriod(period, now),
+  now: now,
+);
+
+/// Aggregation over an arbitrary [range] (preset or custom).
+/// Boundaries: start day 00:00 inclusive, end day fully included.
+ShopReport buildReportForRange({
+  required List<Rental> rentals,
+  required List<ToolItem> tools,
+  required ReportRange range,
+  required DateTime now,
 }) {
-  final start = reportPeriodStart(period, now);
-  bool inPeriod(DateTime date) => !date.isBefore(start);
+  bool inPeriod(DateTime date) => range.contains(date);
 
   final live = rentals
       .where((r) => r.status != RentalStatus.cancelled)
@@ -239,5 +318,8 @@ ShopReport buildReport({
     overdueRentals: overdue,
     pendingRentals: pending.take(5).toList(),
     last30Days: last30Days,
+    range: range,
+    rentalsInRange: [...startedInPeriod]
+      ..sort((a, b) => a.startAt.compareTo(b.startAt)),
   );
 }

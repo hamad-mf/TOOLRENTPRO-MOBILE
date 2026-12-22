@@ -1,5 +1,6 @@
 import '../../auth/domain/app_user.dart';
 import '../../auth/domain/shop.dart';
+import '../../customers/domain/customer_logic.dart' show formatIndianPhone;
 import '../../rentals/domain/rental.dart';
 import '../../rentals/domain/rental_logic.dart';
 
@@ -20,6 +21,8 @@ class InvoiceData {
   const InvoiceData({
     required this.shopName,
     required this.systemName,
+    this.shopPhone = '',
+    this.shopEmail = '',
     required this.title,
     required this.isEstimate,
     required this.fileName,
@@ -33,6 +36,11 @@ class InvoiceData {
 
   final String shopName;
   final String systemName;
+
+  /// Shop contact shown under the shop name; empty = omitted
+  /// (shops created before contact fields existed).
+  final String shopPhone;
+  final String shopEmail;
 
   /// "Rental Invoice" or "Rental Estimate" (not yet returned).
   final String title;
@@ -98,6 +106,8 @@ InvoiceData buildInvoice({
   return InvoiceData(
     shopName: shop.name.trim().isEmpty ? shop.displayName : shop.name,
     systemName: shop.systemName.trim(),
+    shopPhone: shop.hasPhone ? formatIndianPhone(shop.phone) : '',
+    shopEmail: shop.email.trim(),
     title: isEstimate ? 'Rental Estimate' : 'Rental Invoice',
     isEstimate: isEstimate,
     fileName: 'invoice-$number.pdf',

@@ -1,5 +1,15 @@
 # ToolRent Pro Admin
 
+> **Shop contact (2026-12-22):** creating/editing a shop now
+> requires a **mobile number** (Indian format, `+91`/spaces OK)
+> and takes an optional **email**, stored as `phone` /
+> `phoneNormalized` / `email` on `shops/{id}`. Both appear on
+> the shop's customer invoices and in the Shop app's My Shop
+> screen. Shops created before this field existed show a
+> **No mobile** warning badge in the list/detail, and the edit
+> form will not save until a mobile is added. Tap a contact row
+> on the shop detail screen to copy it.
+
 Super Admin application for the ToolRent Pro platform. This Flutter app enables platform administrators to manage shops, users, and global settings.
 
 ## Project Status

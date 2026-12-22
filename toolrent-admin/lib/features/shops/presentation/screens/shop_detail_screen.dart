@@ -1,11 +1,14 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+
 import '../../../../shared/widgets/feedback/error_snackbar.dart';
 
 import '../../../../core/theme/app_colors.dart';
 import '../../../../shared/widgets/feedback/empty_state.dart';
 import '../../../../shared/widgets/feedback/status_badge.dart';
 import '../../domain/shop.dart';
+import '../../domain/shop_contact.dart';
 import '../providers/shops_provider.dart';
 import 'shop_form_screen.dart';
 
@@ -83,9 +86,8 @@ class ShopDetailScreen extends ConsumerWidget {
       return;
     }
     if (!context.mounted) return;
-    ScaffoldMessenger.of(
-      context,
-    ).showSnackBar(const SnackBar(content: Text('Shop deleted')));
+    ScaffoldMessenger.of(context)
+        .showSnackBar(const SnackBar(content: Text('Shop deleted')));
     Navigator.pop(context);
   }
 
@@ -93,39 +95,58 @@ class ShopDetailScreen extends ConsumerWidget {
     BuildContext context,
     IconData icon,
     String label,
-    String value,
-  ) {
+    String value, {
+    VoidCallback? onTap,
+  }) {
     final theme = Theme.of(context);
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 8),
-      child: Row(
-        children: [
-          Icon(
-            icon,
-            size: 20,
-            color: theme.colorScheme.onSurface.withValues(alpha: 0.6),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Text(
-              label,
-              style: theme.textTheme.bodyMedium?.copyWith(
-                color: theme.colorScheme.onSurface.withValues(alpha: 0.7),
+    return InkWell(
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 8),
+        child: Row(
+          children: [
+            Icon(
+              icon,
+              size: 20,
+              color: theme.colorScheme.onSurface.withValues(alpha: 0.6),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Text(
+                label,
+                style: theme.textTheme.bodyMedium?.copyWith(
+                  color: theme.colorScheme.onSurface.withValues(alpha: 0.7),
+                ),
               ),
             ),
-          ),
-          Flexible(
-            child: Text(
-              value,
-              textAlign: TextAlign.end,
-              style: theme.textTheme.bodyMedium?.copyWith(
-                fontWeight: FontWeight.w600,
+            Flexible(
+              child: Text(
+                value,
+                textAlign: TextAlign.end,
+                style: theme.textTheme.bodyMedium?.copyWith(
+                  fontWeight: FontWeight.w600,
+                ),
               ),
             ),
-          ),
-        ],
+            if (onTap != null) ...[
+              const SizedBox(width: 8),
+              Icon(
+                Icons.copy_outlined,
+                size: 16,
+                color: theme.colorScheme.onSurface.withValues(alpha: 0.5),
+              ),
+            ],
+          ],
+        ),
       ),
     );
+  }
+
+  Future<void> _copy(BuildContext context, String label, String value) async {
+    await Clipboard.setData(ClipboardData(text: value));
+    if (!context.mounted) return;
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text('$label copied')));
   }
 
   Widget _usageBar(BuildContext context, String label, int current, int max) {
@@ -287,6 +308,14 @@ class ShopDetailScreen extends ConsumerWidget {
                             ? Icons.check_circle
                             : Icons.block,
                       ),
+                      if (!currentShop.hasPhone)
+                        StatusBadge(
+                          label: 'No mobile',
+                          color: isDark
+                              ? AppColors.warningDark
+                              : AppColors.warning,
+                          icon: Icons.phone_missed_outlined,
+                        ),
                     ],
                   ),
                 ],
@@ -325,6 +354,34 @@ class ShopDetailScreen extends ConsumerWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text('Details', style: theme.textTheme.titleMedium),
+                  if (currentShop.hasPhone)
+                    _infoRow(
+                      context,
+                      Icons.phone_outlined,
+                      'Mobile',
+                      formatIndianPhone(currentShop.phone),
+                      onTap: () => _copy(
+                        context,
+                        'Mobile number',
+                        formatIndianPhone(currentShop.phone),
+                      ),
+                    )
+                  else
+                    _infoRow(
+                      context,
+                      Icons.phone_missed_outlined,
+                      'Mobile',
+                      'Not added yet — edit shop to add',
+                    ),
+                  if (currentShop.email.trim().isNotEmpty)
+                    _infoRow(
+                      context,
+                      Icons.mail_outline,
+                      'Email',
+                      currentShop.email.trim(),
+                      onTap: () =>
+                          _copy(context, 'Email', currentShop.email.trim()),
+                    ),
                   _infoRow(
                     context,
                     Icons.badge_outlined,
