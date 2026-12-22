@@ -74,24 +74,44 @@ bool canViewReports(UserRole role, List<ShopFeature> features) =>
     features.contains(ShopFeature.reports);
 
 /// Where the auth gate sends a signed-in user.
-enum GateDestination { splash, denied, maintenance, forceUpdate, shell }
+enum GateDestination {
+  splash,
+  denied,
+  maintenance,
+  paymentBlocked,
+  forceUpdate,
+  shell,
+}
 
-/// Hard maintenance + force-update decision for a signed-in user.
+/// Maintenance + subscription-payment + force-update decision
+/// for a signed-in user.
 ///
-/// Precedence: profile/shop problems stay access-denied (a
-/// deactivated or suspended account gets its real reason, not a
-/// maintenance screen or update popup). Maintenance beats
-/// force-update: while the platform is down for maintenance the
-/// maintenance screen (with support contact) is the right block,
-/// and updating would not help until maintenance ends. A valid
-/// shop user on an outdated install then gets the non-closable
-/// update popup over the shell. While the settings stream has
-/// not produced its first value we wait on the splash instead of
-/// flashing the home screen; a settings error fails OPEN
-/// (settingsKnown true with maintenanceMode false and no update
-/// required) so a Firestore hiccup can never lock every shop
-/// out. Same fail-open for a malformed stored version or an
-/// unreadable installed version (see version_logic.dart).
+/// Precedence: denied > maintenance > paymentBlocked >
+/// forceUpdate > shell. Profile/shop problems stay
+/// access-denied (a deactivated or suspended account gets its
+/// real reason, not a maintenance/payment screen or update
+/// popup). Maintenance beats payment-blocked and force-update:
+/// while the platform is down for maintenance the maintenance
+/// screen (with support contact) is the right block, and
+/// neither paying nor updating would help until it ends.
+/// Payment-blocked beats force-update: a shop blocked for an
+/// unpaid subscription gets the payment screen (also with
+/// support contact) rather than an update popup over a shell
+/// it cannot use; once the admin marks the month paid, the
+/// live shop stream re-runs this gate and the update popup (if
+/// still required) appears then. A valid, paid-up shop user on
+/// an outdated install gets the non-closable update popup over
+/// the shell. While the settings stream has not produced its
+/// first value we wait on the splash instead of flashing the
+/// home screen (maintenance might still win); a settings error
+/// fails OPEN (settingsKnown true with maintenanceMode false
+/// and no update required) so a Firestore hiccup can never lock
+/// every shop out — note the payment block does not depend on
+/// settings, so it still applies on a settings error. Same
+/// fail-open for a malformed stored version or an unreadable
+/// installed version (see version_logic.dart), and for a
+/// missing/invalid subscription due day (see
+/// subscription_logic.dart).
 ///
 /// The check runs only after sign-in: Firestore rules let only
 /// active users read `settings/platform`, so the login screen
@@ -103,6 +123,7 @@ GateDestination signedInGateDestination({
   required String? shopDenial,
   required bool settingsKnown,
   required bool maintenanceMode,
+  bool paymentBlocked = false,
   bool updateRequired = false,
   bool updateCheckPending = false,
 }) {
@@ -111,6 +132,7 @@ GateDestination signedInGateDestination({
   }
   if (!settingsKnown) return GateDestination.splash;
   if (maintenanceMode) return GateDestination.maintenance;
+  if (paymentBlocked) return GateDestination.paymentBlocked;
   // Stored version could block but the installed version is
   // still being read: brief splash instead of flashing home
   // and then popping the dialog over it.

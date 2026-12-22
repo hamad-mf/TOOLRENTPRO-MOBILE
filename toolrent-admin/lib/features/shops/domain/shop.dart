@@ -20,6 +20,10 @@ enum ShopFeature {
   }
 }
 
+/// Sentinel for [Shop.copyWith]: distinguishes "leave
+/// subscriptionDueDay unchanged" from "set it to null (disabled)".
+const Object _subscriptionDueDayUnset = Object();
+
 /// A rental shop on the platform.
 ///
 /// Mirrors the `shops/{shopId}` Firestore document so the
@@ -49,6 +53,19 @@ class Shop {
   final DateTime createdAt;
   final DateTime updatedAt;
 
+  /// Subscription due day of the month (1-31), or null when the
+  /// subscription is disabled / not set up for this shop. Written
+  /// only through the subscription screen (see
+  /// ShopsRepository.updateSubscription); the shop form preserves
+  /// it and updateShop never sends it, so editing a shop cannot
+  /// wipe the subscription setup.
+  final int? subscriptionDueDay;
+
+  /// Months marked paid, as `"YYYY-MM"` strings (sorted, deduped
+  /// when read from Firestore). Same write rules as
+  /// [subscriptionDueDay].
+  final List<String> subscriptionPaidMonths;
+
   const Shop({
     required this.id,
     required this.name,
@@ -65,6 +82,8 @@ class Shop {
     required this.currentToolsCount,
     required this.createdAt,
     required this.updatedAt,
+    this.subscriptionDueDay,
+    this.subscriptionPaidMonths = const [],
   });
 
   bool get hasPhone => phone.trim().isNotEmpty;
@@ -83,6 +102,11 @@ class Shop {
     int? currentUsersCount,
     int? currentToolsCount,
     DateTime? updatedAt,
+
+    /// Pass an int to set the due day, null to disable the
+    /// subscription, or omit to keep the current value.
+    Object? subscriptionDueDay = _subscriptionDueDayUnset,
+    List<String>? subscriptionPaidMonths,
   }) {
     return Shop(
       id: id,
@@ -100,6 +124,12 @@ class Shop {
       currentToolsCount: currentToolsCount ?? this.currentToolsCount,
       createdAt: createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
+      subscriptionDueDay:
+          identical(subscriptionDueDay, _subscriptionDueDayUnset)
+          ? this.subscriptionDueDay
+          : subscriptionDueDay as int?,
+      subscriptionPaidMonths:
+          subscriptionPaidMonths ?? this.subscriptionPaidMonths,
     );
   }
 
@@ -119,11 +149,29 @@ class Shop {
       'currentToolsCount': currentToolsCount,
       'createdAt': createdAt.toIso8601String(),
       'updatedAt': updatedAt.toIso8601String(),
+      'subscriptionDueDay': subscriptionDueDay,
+      'subscriptionPaidMonths': subscriptionPaidMonths,
     };
   }
 
   factory Shop.fromMap(String id, Map<String, dynamic> map) {
     final rawFeatures = (map['features'] as List<dynamic>? ?? const []);
+    final rawPaidMonths = map['subscriptionPaidMonths'] is List
+        ? map['subscriptionPaidMonths'] as List<dynamic>
+        : const <dynamic>[];
+    // Keep only well-formed "YYYY-MM" keys, deduped and sorted, so
+    // a hand-edited document cannot confuse the UI/logic. An
+    // invalid due day is kept as-is; subscription_logic treats it
+    // as disabled (fail open).
+    final paidMonths =
+        rawPaidMonths
+            .map((value) => value.toString())
+            .where(
+              (value) => RegExp(r'^\d{4}-(0[1-9]|1[0-2])$').hasMatch(value),
+            )
+            .toSet()
+            .toList()
+          ..sort();
     return Shop(
       id: id,
       name: map['name'] as String? ?? '',
@@ -147,6 +195,10 @@ class Shop {
       updatedAt:
           DateTime.tryParse(map['updatedAt']?.toString() ?? '') ??
           DateTime.now(),
+      subscriptionDueDay: map['subscriptionDueDay'] is num
+          ? (map['subscriptionDueDay'] as num).toInt()
+          : null,
+      subscriptionPaidMonths: List.unmodifiable(paidMonths),
     );
   }
 }

@@ -4,6 +4,8 @@ import '../../../../core/theme/app_colors.dart';
 import '../../../../shared/widgets/feedback/status_badge.dart';
 import '../../domain/shop.dart';
 import '../../domain/shop_contact.dart';
+import '../../domain/subscription_logic.dart';
+import 'subscription_status_chip.dart';
 
 /// Card for one shop in the shops list.
 class ShopCard extends StatelessWidget {
@@ -90,6 +92,15 @@ class ShopCard extends StatelessWidget {
                                     ? AppColors.warningDark
                                     : AppColors.warning,
                                 icon: Icons.phone_missed_outlined,
+                              ),
+                            // Current-month subscription chip; renders
+                            // nothing when no due day is set.
+                            if (isValidSubscriptionDueDay(
+                              shop.subscriptionDueDay,
+                            ))
+                              SubscriptionStatusChip(
+                                shop: shop,
+                                currentMonthOnly: true,
                               ),
                           ],
                         ),

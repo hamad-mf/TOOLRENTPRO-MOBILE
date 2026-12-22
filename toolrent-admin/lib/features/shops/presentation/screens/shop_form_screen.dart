@@ -107,6 +107,11 @@ class _ShopFormScreenState extends ConsumerState<ShopFormScreen> {
       currentToolsCount: existing?.currentToolsCount ?? 0,
       createdAt: existing?.createdAt ?? now,
       updatedAt: now,
+      // Subscription is managed on its own screen; preserve it here
+      // so editing a shop never wipes the due day / paid months
+      // (updateShop also strips these fields from its payload).
+      subscriptionDueDay: existing?.subscriptionDueDay,
+      subscriptionPaidMonths: existing?.subscriptionPaidMonths ?? const [],
     );
 
     final notifier = ref.read(shopsProvider.notifier);

@@ -251,3 +251,23 @@ the result dialog reports target shops / devices / sent /
 failed, and says so plainly when no devices are registered
 yet. Server-side setup and failure checks:
 `toolrent-server/README.md` → Push notifications.
+
+## Subscription payment tracking
+
+Shops → tap a shop → **Subscription** card. Set the monthly
+**due day** (1-31, or Disabled) and Save; mark the current
+month **Paid/Unpaid** with one tap, and fix any of the last
+6 months in the history list. Stored on the shop document as
+`subscriptionDueDay` (null = disabled) and
+`subscriptionPaidMonths` (`["2026-12", ...]`). No amount is
+stored or shown anywhere.
+
+What the shop sees while a month is unpaid: reminder banner
+on the Shop app home from 5 days before the due date, an
+overdue banner during 3 grace days after it, and from
+due + 4 (e.g. due 2nd → blocked from the 6th) a full
+Payment Due screen blocks the app until you mark that month
+paid — marking paid unblocks them live, no restart. A
+previous month left unpaid keeps blocking. Due day 31 clamps
+to the month's last day (28/29 Feb). Disabled = no banner,
+no block. The shop list shows a Paid/Unpaid chip per shop.
