@@ -24,6 +24,11 @@ dependencies:
   # Tap-to-call / WhatsApp from customer detail. 6.3.x line
   # resolves on Dart 3.11 / Flutter 3.41.
   url_launcher: ^6.3.2
+  # Installed version for the force-update check + My Shop.
+  # 9.x/10.x need AGP >= 8.12.1; this project is on AGP 8.11.1
+  # (Gradle 8.14, Kotlin 2.2.20), so stay on the 8.3 line
+  # (Dart >=3.3 / Flutter >=3.19) until AGP moves up.
+  package_info_plus: '>=8.3.0 <9.0.0'
   # PDF invoice (Phase 5). Latest pdf 3.13+/printing 5.15+ need
   # Dart 3.12; these ranges resolve to pdf 3.12.x / printing 5.14.x
   # on Dart 3.11 / Flutter 3.41. Upgrade with the toolchain.

@@ -74,29 +74,47 @@ bool canViewReports(UserRole role, List<ShopFeature> features) =>
     features.contains(ShopFeature.reports);
 
 /// Where the auth gate sends a signed-in user.
-enum GateDestination { splash, denied, maintenance, shell }
+enum GateDestination { splash, denied, maintenance, forceUpdate, shell }
 
-/// Hard maintenance decision for a signed-in user.
+/// Hard maintenance + force-update decision for a signed-in user.
 ///
 /// Precedence: profile/shop problems stay access-denied (a
 /// deactivated or suspended account gets its real reason, not a
-/// maintenance screen). A valid shop user is hard-blocked while
-/// maintenance is ON — whether they were already signed in or
-/// just logged in. While the settings stream has not produced
-/// its first value we wait on the splash instead of flashing the
-/// home screen; a settings error fails OPEN (settingsKnown true
-/// with maintenanceMode false) so a Firestore hiccup can never
-/// lock every shop out.
+/// maintenance screen or update popup). Maintenance beats
+/// force-update: while the platform is down for maintenance the
+/// maintenance screen (with support contact) is the right block,
+/// and updating would not help until maintenance ends. A valid
+/// shop user on an outdated install then gets the non-closable
+/// update popup over the shell. While the settings stream has
+/// not produced its first value we wait on the splash instead of
+/// flashing the home screen; a settings error fails OPEN
+/// (settingsKnown true with maintenanceMode false and no update
+/// required) so a Firestore hiccup can never lock every shop
+/// out. Same fail-open for a malformed stored version or an
+/// unreadable installed version (see version_logic.dart).
+///
+/// The check runs only after sign-in: Firestore rules let only
+/// active users read `settings/platform`, so the login screen
+/// itself is never blocked — the popup appears right after a
+/// successful login, and live if the stored version is raised
+/// while the user is inside the app.
 GateDestination signedInGateDestination({
   required String? profileDenial,
   required String? shopDenial,
   required bool settingsKnown,
   required bool maintenanceMode,
+  bool updateRequired = false,
+  bool updateCheckPending = false,
 }) {
   if (profileDenial != null || shopDenial != null) {
     return GateDestination.denied;
   }
   if (!settingsKnown) return GateDestination.splash;
   if (maintenanceMode) return GateDestination.maintenance;
+  // Stored version could block but the installed version is
+  // still being read: brief splash instead of flashing home
+  // and then popping the dialog over it.
+  if (updateCheckPending) return GateDestination.splash;
+  if (updateRequired) return GateDestination.forceUpdate;
   return GateDestination.shell;
 }

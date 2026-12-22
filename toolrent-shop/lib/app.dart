@@ -4,10 +4,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'core/theme/app_theme.dart';
 import 'features/auth/domain/gate_logic.dart';
 import 'features/auth/domain/session.dart';
+import 'features/auth/domain/version_logic.dart';
 import 'features/auth/presentation/providers/auth_provider.dart';
 import 'features/auth/presentation/screens/access_denied_screen.dart';
 import 'features/auth/presentation/screens/login_screen.dart';
 import 'features/auth/presentation/screens/maintenance_screen.dart';
+import 'features/auth/presentation/widgets/force_update_dialog.dart';
 import 'features/dashboard/presentation/screens/main_shell.dart';
 import 'shared/providers/theme_provider.dart';
 
@@ -53,7 +55,10 @@ class AuthGate extends ConsumerWidget {
 /// Gate for a signed-in user: profile/shop problems -> access
 /// denied with reason; maintenance mode ON -> full maintenance
 /// screen (hard block, live via the settings stream, so it
-/// appears/disappears without restart); otherwise -> shell.
+/// appears/disappears without restart); installed version older
+/// than the Admin-set stored version -> non-closable update
+/// popup over the shell (also live); otherwise -> shell.
+/// Precedence and fail-open rules: see signedInGateDestination.
 class SignedInGate extends ConsumerWidget {
   const SignedInGate({super.key});
 
@@ -63,6 +68,22 @@ class SignedInGate extends ConsumerWidget {
     // Fail open: a settings error must never lock shops out.
     final settings = settingsState.value ?? PlatformSettings.defaults;
     final settingsKnown = settingsState.hasValue || settingsState.hasError;
+
+    // Force-update check. Only a valid stored version can
+    // block; while the installed version is still being read
+    // we hold the splash instead of flashing home first.
+    // A read error resolves to '' and fails open.
+    final installedState = ref.watch(installedAppVersionProvider);
+    final installedVersion = installedState.value ?? '';
+    final storedVersion = settings.shopAppVersion.trim();
+    final updateCheckPending =
+        settingsKnown &&
+        isValidAppVersion(storedVersion) &&
+        installedState.isLoading;
+    final updateRequired = isUpdateRequired(
+      installedVersion: installedVersion,
+      storedVersion: storedVersion,
+    );
 
     final profileState = ref.watch(currentProfileProvider);
     return profileState.when(
@@ -96,6 +117,8 @@ class SignedInGate extends ConsumerWidget {
               ),
               settingsKnown: settingsKnown,
               maintenanceMode: settings.maintenanceMode,
+              updateRequired: updateRequired,
+              updateCheckPending: updateCheckPending,
             );
             switch (destination) {
               case GateDestination.denied:
@@ -109,12 +132,24 @@ class SignedInGate extends ConsumerWidget {
                 return const _SplashScreen();
               case GateDestination.maintenance:
                 return const MaintenanceScreen();
+              case GateDestination.forceUpdate:
               case GateDestination.shell:
-                return MainShell(
-                  session: ShopSession(
-                    user: profile!,
-                    shop: shop!,
-                    settings: settings,
+                // Shell stays mounted under the update popup so
+                // raising/lowering the stored version live pops
+                // or dismisses it without losing navigation.
+                return ForceUpdateOverlay(
+                  updateRequired: destination == GateDestination.forceUpdate,
+                  info: ForceUpdateInfo(
+                    currentVersion: installedVersion,
+                    newVersion: storedVersion,
+                    updateUrl: settings.shopAppUpdateUrl,
+                  ),
+                  child: MainShell(
+                    session: ShopSession(
+                      user: profile!,
+                      shop: shop!,
+                      settings: settings,
+                    ),
                   ),
                 );
             }

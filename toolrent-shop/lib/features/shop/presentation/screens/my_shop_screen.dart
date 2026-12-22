@@ -7,9 +7,6 @@ import '../../../auth/domain/shop.dart';
 import '../../../customers/domain/customer_logic.dart' show formatIndianPhone;
 import '../../../auth/presentation/providers/auth_provider.dart';
 
-/// App version shown in My Shop. Keep in sync with pubspec version.
-const shopAppVersion = '1.0.0';
-
 /// My Shop (all roles, read-only): identity, usage vs limits,
 /// enabled features, your profile, support contact. Limits and
 /// features are controlled by the platform owner from the Admin app.
@@ -25,6 +22,8 @@ class MyShopScreen extends ConsumerWidget {
     final shop = ref.watch(currentShopProvider).value ?? session.shop;
     final settings =
         ref.watch(platformSettingsProvider).value ?? session.settings;
+    // Real installed version (pubspec format, e.g. 1.0.0+1).
+    final installedVersion = ref.watch(installedAppVersionProvider).value;
     final isOwner = session.isShopAdmin;
 
     return Scaffold(
@@ -178,11 +177,17 @@ class MyShopScreen extends ConsumerWidget {
                 onTap: () => _mail(context, settings.supportEmail),
               ),
               const Divider(height: 1),
-              const ListTile(
+              ListTile(
                 contentPadding: EdgeInsets.zero,
-                leading: Icon(Icons.info_outline),
-                title: Text('App version'),
-                trailing: Text(shopAppVersion),
+                leading: const Icon(Icons.info_outline),
+                title: const Text('App version'),
+                trailing: Text(
+                  installedVersion == null
+                      ? '…'
+                      : installedVersion.isEmpty
+                      ? '—'
+                      : installedVersion,
+                ),
               ),
             ],
           ),

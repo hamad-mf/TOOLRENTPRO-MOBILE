@@ -208,3 +208,24 @@ Shop app for all shop users. Turning it ON requires typing
 (not via Save Changes); turning OFF needs a simple confirm.
 Saving platform identity fields never changes the maintenance
 flag.
+
+## Shop App Update (force update)
+
+Settings → Shop App Update sets the latest released Shop app
+version (pubspec format, e.g. `1.0.0+1`) and the update link
+(usually the Play Store link), stored as
+`settings/platform.shopAppVersion` / `shopAppUpdateUrl` and
+saved with **Save Changes** (saving never changes the
+maintenance flag). Shop installs older than the stored
+version are blocked by a non-closable update popup —
+**Update** opens the link, **Exit** closes the app. Empty
+version disables the check; saving a version without a link
+warns first because the popup's Update button would be
+disabled.
+
+Release workflow: bump `version:` in
+`toolrent-shop/pubspec.yaml`, release to the Play Store,
+wait until it is live, and only then set the stored version
+here. ⚠️ Setting it higher than the version available on
+the Play Store locks every shop user out. Full detail and
+test checklist: `toolrent-shop/README.md` → Force update.
