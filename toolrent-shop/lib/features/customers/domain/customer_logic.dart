@@ -2,7 +2,7 @@ import '../../auth/domain/app_user.dart';
 import 'customer.dart';
 
 /// Pure customer logic: role matrix, phone handling, validation,
-/// masking, filtering. Unit-tested without Firebase.
+/// filtering. Unit-tested without Firebase.
 
 /// Floor staff never see customers (also enforced in nav gating).
 bool canViewCustomers(UserRole role) =>
@@ -63,15 +63,6 @@ String? validateCustomerEmail(String? value) {
   if (email.isEmpty) return null;
   final valid = RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(email);
   return valid ? null : 'Enter a valid email address';
-}
-
-/// Masks an ID number for list/detail: only the last 4 characters
-/// show, e.g. "•••• •••• 9012". Full value only in the edit form.
-String maskIdNumber(String idNumber) {
-  final compact = idNumber.replaceAll(RegExp(r'\s+'), '');
-  if (compact.isEmpty) return '';
-  if (compact.length <= 4) return '••••';
-  return '•••• •••• ${compact.substring(compact.length - 4)}';
 }
 
 /// Message shown when a phone already belongs to another customer.

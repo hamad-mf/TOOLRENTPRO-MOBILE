@@ -14,21 +14,17 @@ class CustomerException implements Exception {
   String toString() => message;
 }
 
-/// Customers data access: `shops/{shopId}/customers`, rental
-/// history read from `shops/{shopId}/rentals` (Phase 4b writes it).
-/// Rules let any active shop member read/write subcollections;
-/// role limits are enforced in the UI (customer_logic).
+/// Customers data access: `shops/{shopId}/customers`. Rental
+/// history lives in the rentals feature (Phase 4b). Rules let any
+/// active shop member read/write subcollections; role limits are
+/// enforced in the UI (customer_logic). Customer = name + mobile
+/// required, everything else optional, no ID proof fields written.
 abstract class CustomerRepository {
   Stream<List<Customer>> watchCustomers(String shopId);
 
-  /// Live rental history for one customer; empty until Phase 4b.
-  Stream<List<CustomerRental>> watchCustomerRentals(
-    String shopId,
-    String customerId,
-  );
-
   /// Throws [CustomerException] when the phone is already registered.
-  Future<void> createCustomer(
+  /// Returns the new customer id (checkout popup auto-selects it).
+  Future<String> createCustomer(
     String shopId,
     Customer customer, {
     required String createdBy,
@@ -81,33 +77,6 @@ class FirestoreCustomerRepository implements CustomerRepository {
     });
   }
 
-  @override
-  Stream<List<CustomerRental>> watchCustomerRentals(
-    String shopId,
-    String customerId,
-  ) {
-    // No orderBy: avoids a composite-index requirement; shop-scale
-    // history is sorted client-side, newest first.
-    return _rentals(
-      shopId,
-    ).where('customerId', isEqualTo: customerId).snapshots().map((snap) {
-      final rentals = snap.docs
-          .map(
-            (doc) => CustomerRental.fromMap(
-              doc.id,
-              decodeFirestoreDates(doc.data()),
-            ),
-          )
-          .toList();
-      rentals.sort((a, b) {
-        final aDate = a.createdAt ?? DateTime.fromMillisecondsSinceEpoch(0);
-        final bDate = b.createdAt ?? DateTime.fromMillisecondsSinceEpoch(0);
-        return bDate.compareTo(aDate);
-      });
-      return rentals;
-    });
-  }
-
   Map<String, dynamic> _customerData(Customer customer) => {
     'name': customer.name.trim(),
     'nameLower': customer.name.trim().toLowerCase(),
@@ -116,10 +85,6 @@ class FirestoreCustomerRepository implements CustomerRepository {
         normalizeIndianPhone(customer.phone) ?? customer.phoneNormalized,
     'email': customer.email.trim(),
     'address': customer.address.trim(),
-    'idType': customer.idType.value,
-    'idNumber': customer.idType == CustomerIdType.none
-        ? ''
-        : customer.idNumber.trim(),
     'notes': customer.notes.trim(),
     'active': customer.active,
   };
@@ -148,13 +113,13 @@ class FirestoreCustomerRepository implements CustomerRepository {
   }
 
   @override
-  Future<void> createCustomer(
+  Future<String> createCustomer(
     String shopId,
     Customer customer, {
     required String createdBy,
   }) async {
     await _checkDuplicate(shopId, customer);
-    await _guard(
+    final ref = await _guard(
       () => _customers(shopId).add({
         ..._customerData(customer),
         'totalRentals': 0,
@@ -165,6 +130,7 @@ class FirestoreCustomerRepository implements CustomerRepository {
         'updatedAt': FieldValue.serverTimestamp(),
       }),
     );
+    return ref.id;
   }
 
   @override

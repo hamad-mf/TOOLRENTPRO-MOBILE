@@ -4,6 +4,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/utils/currency.dart';
 import '../../../../shared/widgets/feedback/empty_state.dart';
 import '../../../auth/domain/session.dart';
+import '../../../auth/domain/shop.dart';
+import '../../../rentals/domain/rental_logic.dart';
+import '../../../rentals/presentation/screens/checkout_screen.dart';
 import '../../data/inventory_repository.dart';
 import '../../domain/inventory_logic.dart';
 import '../../domain/tool_item.dart';
@@ -148,6 +151,28 @@ class ToolDetailScreen extends ConsumerWidget {
             ],
           ),
         ),
+        if (session.shop.hasFeature(ShopFeature.rentals) &&
+            canProcessRentals(role) &&
+            tool.status == ToolStatus.available) ...[
+          const SizedBox(height: 20),
+          FilledButton.icon(
+            onPressed: () async {
+              final message = await Navigator.of(context).push<String>(
+                MaterialPageRoute(
+                  builder: (_) =>
+                      CheckoutScreen(session: session, initialTool: tool),
+                ),
+              );
+              if (message != null && context.mounted) {
+                ScaffoldMessenger.of(
+                  context,
+                ).showSnackBar(SnackBar(content: Text(message)));
+              }
+            },
+            icon: const Icon(Icons.outbound_outlined),
+            label: const Text('Rent Out'),
+          ),
+        ],
         if (canChangeToolStatus(role)) ...[
           const SizedBox(height: 20),
           Text('Change status', style: theme.textTheme.titleSmall),

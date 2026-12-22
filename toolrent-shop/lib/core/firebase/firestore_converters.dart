@@ -5,7 +5,17 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 /// convert on the way in and out. These helpers convert the known date
 /// fields of a document map in place on a copy.
 
-const _dateFields = ['createdAt', 'updatedAt', 'lastLogin', 'conditionUpdatedAt'];
+const _dateFields = [
+  'createdAt',
+  'updatedAt',
+  'lastLogin',
+  'conditionUpdatedAt',
+  // Rentals (Phase 4b). Payment entries inside `payments` keep ISO
+  // strings, so they need no conversion.
+  'startAt',
+  'dueAt',
+  'returnedAt',
+];
 
 Map<String, dynamic> encodeFirestoreDates(Map<String, dynamic> map) {
   final result = Map<String, dynamic>.of(map);
