@@ -75,12 +75,14 @@ class FirebaseAuthRepository implements AuthRepository {
 
   @override
   Stream<PlatformSettings> watchSettings() {
+    // Errors surface to the gate, which fails open (defaults,
+    // maintenance off) — a settings read failure must never
+    // lock every shop out of the app.
     return _firestore
         .collection('settings')
         .doc('platform')
         .snapshots()
-        .map((doc) => PlatformSettings.fromMap(doc.data()))
-        .handleError((_) => PlatformSettings.defaults);
+        .map((doc) => PlatformSettings.fromMap(doc.data()));
   }
 
   /// Count-aggregation queries over the shop subcollections.

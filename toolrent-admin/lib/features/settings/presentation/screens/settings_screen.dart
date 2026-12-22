@@ -12,6 +12,7 @@ import '../../../admin_key/domain/service_account_key.dart';
 import '../../../admin_key/presentation/providers/admin_key_provider.dart';
 import '../../data/settings_repository.dart';
 import '../providers/settings_provider.dart';
+import '../widgets/maintenance_confirm_dialog.dart';
 
 /// Platform settings screen: identity + system status (Firestore
 /// `settings/platform`) and the imported service-account key used for
@@ -31,6 +32,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     text: PlatformSettings.defaults.supportEmail,
   );
   bool _maintenanceMode = false;
+  bool _maintenanceBusy = false;
   bool _populated = false;
   bool _isLoading = false;
   bool _keyBusy = false;
@@ -48,6 +50,52 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     _platformNameController.text = settings.platformName;
     _supportEmailController.text = settings.supportEmail;
     _maintenanceMode = settings.maintenanceMode;
+  }
+
+  /// Maintenance toggle persists immediately (not via Save
+  /// Changes). Turning ON needs the typed confirmation phrase;
+  /// turning OFF a simple confirm. Cancel leaves it untouched.
+  Future<void> _handleMaintenanceToggle(bool value) async {
+    if (_maintenanceBusy) return;
+    final bool confirmed;
+    if (value) {
+      confirmed = await showMaintenanceOnDialog(context);
+    } else {
+      confirmed = await showConfirmDialog(
+        context,
+        title: 'Turn off maintenance mode?',
+        message:
+            'Shop users will be able to use the Shop app again '
+            'immediately.',
+        confirmLabel: 'Turn Off',
+      );
+    }
+    if (!confirmed || !mounted) return;
+    setState(() => _maintenanceBusy = true);
+    try {
+      await ref.read(settingsRepositoryProvider).setMaintenanceMode(value);
+      if (!mounted) return;
+      setState(() => _maintenanceMode = value);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            value
+                ? 'Maintenance mode ON — Shop app is now blocked '
+                      'for all shop users.'
+                : 'Maintenance mode OFF — Shop app is accessible '
+                      'again.',
+          ),
+          backgroundColor: value ? Colors.red.shade700 : Colors.green,
+        ),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Could not update maintenance mode: $e')),
+      );
+    } finally {
+      if (mounted) setState(() => _maintenanceBusy = false);
+    }
   }
 
   Future<void> _handleSave() async {
@@ -71,9 +119,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       );
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text('Could not save settings: $e')));
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text('Could not save settings: $e')));
     } finally {
       if (mounted) setState(() => _isLoading = false);
     }
@@ -101,14 +148,12 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       );
     } on ServiceAccountKeyException catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text(e.message)));
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(e.message)));
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text('Could not import key: $e')));
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text('Could not import key: $e')));
     } finally {
       if (mounted) setState(() => _keyBusy = false);
     }
@@ -146,8 +191,14 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     // belong to the user until they save.
     ref.listen(platformSettingsProvider, (previous, next) {
       final settings = next.value;
-      if (settings != null && !_populated) {
+      if (settings == null) return;
+      if (!_populated) {
         setState(() => _populate(settings));
+      } else if (!_maintenanceBusy &&
+          settings.maintenanceMode != _maintenanceMode) {
+        // Persisted value changed (our own toggle or elsewhere):
+        // the switch always shows the real state.
+        setState(() => _maintenanceMode = settings.maintenanceMode);
       }
     });
 
@@ -211,18 +262,48 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                   SwitchListTile(
                     title: const Text('Maintenance Mode'),
                     subtitle: const Text(
-                      'Displays a warning to users. Does not block access.',
+                      'Hard-blocks the Shop app for all shop users '
+                      'until turned off. Turning on needs typed '
+                      'confirmation and applies immediately.',
                     ),
                     value: _maintenanceMode,
-                    onChanged: _isLoading
+                    onChanged: (_isLoading || _maintenanceBusy)
                         ? null
-                        : (value) {
-                            setState(() {
-                              _maintenanceMode = value;
-                            });
-                          },
+                        : _handleMaintenanceToggle,
                     contentPadding: EdgeInsets.zero,
                   ),
+                  if (_maintenanceMode) ...[
+                    const SizedBox(height: 12),
+                    Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.all(12),
+                      decoration: BoxDecoration(
+                        color: theme.colorScheme.errorContainer,
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Icon(
+                            Icons.warning_amber_outlined,
+                            color: theme.colorScheme.onErrorContainer,
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Text(
+                              'Maintenance mode is ON. Every shop '
+                              'user is blocked from the Shop app '
+                              'right now.',
+                              style: TextStyle(
+                                fontWeight: FontWeight.w600,
+                                color: theme.colorScheme.onErrorContainer,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
                 ],
               ),
             ),

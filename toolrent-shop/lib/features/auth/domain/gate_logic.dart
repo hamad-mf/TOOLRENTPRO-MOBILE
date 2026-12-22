@@ -72,3 +72,31 @@ bool canManageStaff(UserRole role) => role == UserRole.shopAdmin;
 bool canViewReports(UserRole role, List<ShopFeature> features) =>
     (role == UserRole.shopAdmin || role == UserRole.manager) &&
     features.contains(ShopFeature.reports);
+
+/// Where the auth gate sends a signed-in user.
+enum GateDestination { splash, denied, maintenance, shell }
+
+/// Hard maintenance decision for a signed-in user.
+///
+/// Precedence: profile/shop problems stay access-denied (a
+/// deactivated or suspended account gets its real reason, not a
+/// maintenance screen). A valid shop user is hard-blocked while
+/// maintenance is ON — whether they were already signed in or
+/// just logged in. While the settings stream has not produced
+/// its first value we wait on the splash instead of flashing the
+/// home screen; a settings error fails OPEN (settingsKnown true
+/// with maintenanceMode false) so a Firestore hiccup can never
+/// lock every shop out.
+GateDestination signedInGateDestination({
+  required String? profileDenial,
+  required String? shopDenial,
+  required bool settingsKnown,
+  required bool maintenanceMode,
+}) {
+  if (profileDenial != null || shopDenial != null) {
+    return GateDestination.denied;
+  }
+  if (!settingsKnown) return GateDestination.splash;
+  if (maintenanceMode) return GateDestination.maintenance;
+  return GateDestination.shell;
+}

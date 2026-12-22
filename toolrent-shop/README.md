@@ -411,3 +411,15 @@ keys; staff management goes through the ToolRent server
 - Feature labels in Firestore (`Tools Inventory`, `Rentals &
   Returns`, …) must stay in sync with toolrent-admin ShopFeature.
 - Currency is ₹ (`lib/core/utils/currency.dart`).
+
+## Maintenance mode (hard block)
+
+When the super admin turns maintenance mode ON in the Admin app
+(`settings/platform.maintenanceMode`), every signed-in shop user
+immediately sees a full maintenance screen instead of the app —
+already logged in or logging in during maintenance. It shows
+customer-service contact (hardcoded in
+`lib/core/support_contact.dart`) and a Sign Out button. Turning
+it OFF in the Admin app returns users to the home screen
+automatically via the live settings stream. A settings read
+error fails open so shops are never locked out by a hiccup.

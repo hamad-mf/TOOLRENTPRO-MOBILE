@@ -97,7 +97,8 @@ void main() {
       );
       await tester.pump();
       expect(find.text('Total Tools'), findsOneWidget);
-      expect(find.text('Maintenance in progress'), findsOneWidget);
+      // Maintenance is a hard gate now: no dashboard banner.
+      expect(find.text('Maintenance in progress'), findsNothing);
       expect(tester.takeException(), isNull);
     });
 

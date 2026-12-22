@@ -7,6 +7,7 @@ import 'features/auth/domain/session.dart';
 import 'features/auth/presentation/providers/auth_provider.dart';
 import 'features/auth/presentation/screens/access_denied_screen.dart';
 import 'features/auth/presentation/screens/login_screen.dart';
+import 'features/auth/presentation/screens/maintenance_screen.dart';
 import 'features/dashboard/presentation/screens/main_shell.dart';
 import 'shared/providers/theme_provider.dart';
 
@@ -27,9 +28,7 @@ class ToolRentShopApp extends ConsumerWidget {
   }
 }
 
-/// Route guard: signed out -> login; profile/shop problems ->
-/// access denied with reason; admitted shop user -> shell.
-/// Maintenance mode shows a dashboard banner, never blocks.
+/// Route guard: signed out -> login; signed in -> [SignedInGate].
 class AuthGate extends ConsumerWidget {
   const AuthGate({super.key});
 
@@ -45,42 +44,72 @@ class AuthGate extends ConsumerWidget {
       ),
       data: (user) {
         if (user == null) return const LoginScreen();
+        return const SignedInGate();
+      },
+    );
+  }
+}
 
-        final settings =
-            ref.watch(platformSettingsProvider).value ??
-            PlatformSettings.defaults;
-        final profileState = ref.watch(currentProfileProvider);
-        return profileState.when(
-          // A profile/shop stream refresh must not replace the
-          // shell (and any pushed screen) with the splash.
+/// Gate for a signed-in user: profile/shop problems -> access
+/// denied with reason; maintenance mode ON -> full maintenance
+/// screen (hard block, live via the settings stream, so it
+/// appears/disappears without restart); otherwise -> shell.
+class SignedInGate extends ConsumerWidget {
+  const SignedInGate({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final settingsState = ref.watch(platformSettingsProvider);
+    // Fail open: a settings error must never lock shops out.
+    final settings = settingsState.value ?? PlatformSettings.defaults;
+    final settingsKnown = settingsState.hasValue || settingsState.hasError;
+
+    final profileState = ref.watch(currentProfileProvider);
+    return profileState.when(
+      // A profile/shop stream refresh must not replace the
+      // shell (and any pushed screen) with the splash.
+      skipLoadingOnReload: true,
+      skipLoadingOnRefresh: true,
+      loading: () => const _SplashScreen(),
+      error: (error, _) =>
+          AccessDeniedScreen(reason: 'Could not load your profile. ($error)'),
+      data: (profile) {
+        final denial = profileDenialReason(profile);
+        if (denial != null) return AccessDeniedScreen(reason: denial);
+
+        final shopState = ref.watch(currentShopProvider);
+        return shopState.when(
           skipLoadingOnReload: true,
           skipLoadingOnRefresh: true,
           loading: () => const _SplashScreen(),
-          error: (error, _) => AccessDeniedScreen(
-            reason: 'Could not load your profile. ($error)',
+          // Rules hide a suspended shop from its members, so a
+          // load error here usually means suspension.
+          error: (_, _) => AccessDeniedScreen(
+            reason: shopUnavailableReason(settings.supportEmail),
           ),
-          data: (profile) {
-            final denial = profileDenialReason(profile);
-            if (denial != null) return AccessDeniedScreen(reason: denial);
-
-            final shopState = ref.watch(currentShopProvider);
-            return shopState.when(
-              skipLoadingOnReload: true,
-              skipLoadingOnRefresh: true,
-              loading: () => const _SplashScreen(),
-              // Rules hide a suspended shop from its members, so a
-              // load error here usually means suspension.
-              error: (_, _) => AccessDeniedScreen(
-                reason: shopUnavailableReason(settings.supportEmail),
+          data: (shop) {
+            final destination = signedInGateDestination(
+              profileDenial: null,
+              shopDenial: shopDenialReason(
+                shop,
+                supportEmail: settings.supportEmail,
               ),
-              data: (shop) {
-                final shopDenial = shopDenialReason(
-                  shop,
-                  supportEmail: settings.supportEmail,
+              settingsKnown: settingsKnown,
+              maintenanceMode: settings.maintenanceMode,
+            );
+            switch (destination) {
+              case GateDestination.denied:
+                return AccessDeniedScreen(
+                  reason: shopDenialReason(
+                    shop,
+                    supportEmail: settings.supportEmail,
+                  )!,
                 );
-                if (shopDenial != null) {
-                  return AccessDeniedScreen(reason: shopDenial);
-                }
+              case GateDestination.splash:
+                return const _SplashScreen();
+              case GateDestination.maintenance:
+                return const MaintenanceScreen();
+              case GateDestination.shell:
                 return MainShell(
                   session: ShopSession(
                     user: profile!,
@@ -88,8 +117,7 @@ class AuthGate extends ConsumerWidget {
                     settings: settings,
                   ),
                 );
-              },
-            );
+            }
           },
         );
       },
