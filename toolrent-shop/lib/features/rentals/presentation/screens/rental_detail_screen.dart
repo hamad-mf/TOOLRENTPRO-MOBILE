@@ -270,28 +270,9 @@ class RentalDetailScreen extends ConsumerWidget {
           status: rental.status,
         )) ...[
           const SizedBox(height: 24),
-          Row(
-            children: [
-              Expanded(
-                child: FilledButton.icon(
-                  onPressed: () => _shareInvoice(context, rental),
-                  icon: const Icon(Icons.share_outlined),
-                  label: Text(
-                    rental.status == RentalStatus.returned
-                        ? 'Share Invoice'
-                        : 'Share Estimate',
-                  ),
-                ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: OutlinedButton.icon(
-                  onPressed: () => _printInvoice(context, rental),
-                  icon: const Icon(Icons.print_outlined),
-                  label: const Text('Print / Save PDF'),
-                ),
-              ),
-            ],
+          _InvoiceButtons(
+            isEstimate: rental.status != RentalStatus.returned,
+            invoice: () => _invoice(rental),
           ),
         ],
         if (canProcess) ...[
@@ -381,34 +362,6 @@ class RentalDetailScreen extends ConsumerWidget {
     supportEmail: session.settings.supportEmail,
     generatedAt: DateTime.now(),
   );
-
-  Future<void> _shareInvoice(BuildContext context, Rental rental) async {
-    try {
-      await shareInvoicePdf(_invoice(rental));
-    } catch (_) {
-      if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Could not generate the invoice PDF. Try again.'),
-          ),
-        );
-      }
-    }
-  }
-
-  Future<void> _printInvoice(BuildContext context, Rental rental) async {
-    try {
-      await printInvoicePdf(_invoice(rental));
-    } catch (_) {
-      if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Could not generate the invoice PDF. Try again.'),
-          ),
-        );
-      }
-    }
-  }
 
   Future<void> _openReturn(BuildContext context, Rental rental) async {
     final message = await Navigator.of(context).push<String>(
@@ -676,6 +629,74 @@ class _RecordPaymentDialogState extends State<_RecordPaymentDialog> {
             ));
           },
           child: const Text('Record'),
+        ),
+      ],
+    );
+  }
+}
+
+/// Share / print invoice actions with a busy state while the PDF
+/// generates; failures surface as a SnackBar, never silent.
+class _InvoiceButtons extends StatefulWidget {
+  const _InvoiceButtons({required this.isEstimate, required this.invoice});
+
+  final bool isEstimate;
+  final InvoiceData Function() invoice;
+
+  @override
+  State<_InvoiceButtons> createState() => _InvoiceButtonsState();
+}
+
+class _InvoiceButtonsState extends State<_InvoiceButtons> {
+  bool _busy = false;
+
+  Future<void> _run(Future<void> Function(InvoiceData) action) async {
+    if (_busy) return;
+    setState(() => _busy = true);
+    try {
+      await action(widget.invoice());
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Could not generate the invoice PDF. Try again.'),
+          ),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final spinner = SizedBox(
+      width: 18,
+      height: 18,
+      child: CircularProgressIndicator(strokeWidth: 2),
+    );
+    return Row(
+      children: [
+        Expanded(
+          child: FilledButton.icon(
+            onPressed: _busy ? null : () => _run(shareInvoicePdf),
+            icon: _busy ? spinner : const Icon(Icons.share_outlined),
+            label: Text(
+              _busy
+                  ? 'Generating…'
+                  : widget.isEstimate
+                  ? 'Share Estimate'
+                  : 'Share Invoice',
+            ),
+          ),
+        ),
+        const SizedBox(width: 12),
+        Expanded(
+          child: OutlinedButton.icon(
+            onPressed: _busy ? null : () => _run(printInvoicePdf),
+            icon: const Icon(Icons.print_outlined),
+            label: const Text('Print / Save PDF'),
+          ),
         ),
       ],
     );

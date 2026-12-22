@@ -25,8 +25,12 @@ Android only for now. Same Firebase project as the Admin app
   "Rental Estimate". Shop name/system name, invoice #, customer,
   tool/serial, dates, billed days, rate/discount/other charges,
   total/paid/balance, payments list, support footer. File name
-  `invoice-000001.pdf`. Amounts print as **Rs.** (the pdf
-  package's built-in font has no ₹ glyph). Packages pinned for
+  `invoice-000001.pdf`. Amounts print with the **₹** glyph: the
+  app embeds subsetted Noto Sans regular/bold + Noto Sans
+  Malayalam fallback (SIL OFL 1.1) under `assets/fonts/` as
+  base64 text (~260 KB, decoded at runtime) because the pdf
+  package's built-in Helvetica has no Unicode support and failed
+  generation on ₹/•/—/Malayalam names. Packages pinned for
   Dart 3.11: `pdf >=3.11.0 <3.13.0` (resolves 3.12.0) and
   `printing >=5.13.0 <5.15.0` (resolves 5.14.3), plus an
   `image <4.11.0` override (image 4.11 needs a newer `archive`
@@ -50,7 +54,7 @@ Android only for now. Same Firebase project as the Admin app
    ₹750; switch Today/7 days/This month and sanity-check.
 5. Rentals → open the returned rental → **Share Invoice** → send
    to yourself on WhatsApp; check shop name, #000001, 3 days,
-   Rs. 750 total, Rs. 0 balance. Try **Print / Save PDF** too.
+   ₹750 total, ₹0 balance. Try **Print / Save PDF** too.
 6. More → My Shop: usage counts, feature chips, support email.
 7. New checkout: confirm there is **no Deposit field**, only
    Advance. Counter staff: no Reports entry; floor staff: no

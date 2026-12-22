@@ -49,3 +49,8 @@ dev_dependencies:
 
 flutter:
   uses-material-design: true
+  assets:
+    # Subsetted Noto Sans (OFL) for PDF invoices, base64-encoded
+    # so the repo stays text-only; decoded at runtime. Includes
+    # rupee sign, punctuation and Malayalam fallback glyphs.
+    - assets/fonts/
