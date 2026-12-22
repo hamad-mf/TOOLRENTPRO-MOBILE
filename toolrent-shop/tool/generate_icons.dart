@@ -53,12 +53,12 @@ const _adaptiveSizes = <String, int>{
 
 void main() {
   final root = _findShopRoot();
-  final encoded = File('$root/assets/logo.png.b64').readAsStringSync();
+  final encoded = File('$root/assets/logo.png').readAsStringSync();
   final source = img.decodePng(
     base64Decode(encoded.replaceAll(RegExp(r'\s'), '')),
   );
   if (source == null) {
-    stderr.writeln('Could not decode assets/logo.png.b64');
+    stderr.writeln('Could not decode assets/logo.png');
     exit(1);
   }
 
@@ -108,7 +108,7 @@ void main() {
 
 String _findShopRoot() {
   for (final candidate in ['.', 'toolrent-shop']) {
-    if (File('$candidate/assets/logo.png.b64').existsSync()) {
+    if (File('$candidate/assets/logo.png').existsSync()) {
       return candidate;
     }
   }

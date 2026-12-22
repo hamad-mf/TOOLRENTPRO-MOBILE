@@ -20,7 +20,7 @@ class ToolRentLogo extends StatelessWidget {
 
   static Future<Uint8List> _load() {
     return _bytesFuture ??= rootBundle
-        .loadString('assets/logo.png.b64')
+        .loadString('assets/logo.png')
         .then((s) => base64Decode(s.replaceAll(RegExp(r'\s'), '')));
   }
 
