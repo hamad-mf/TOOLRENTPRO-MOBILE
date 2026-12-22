@@ -5,8 +5,8 @@ const express = require('express');
 const fb = require('./firebase');
 const logic = require('./logic');
 
-function fail(res, status, error, message) {
-  return res.status(status).json({ error, message });
+function fail(res, status, error, message, extra) {
+  return res.status(status).json({ error, message, ...(extra || {}) });
 }
 
 /** Simple in-memory fixed-window rate limiter (per IP). */
@@ -262,6 +262,26 @@ function isMessagingPermissionError(err) {
     code === 'messaging/third-party-auth-error' ||
     code === 'messaging/sender-id-mismatch'
   );
+}
+
+
+/**
+ * One errorSummary entry for an FCM error code. The hint (when we
+ * know one) tells the super admin what to fix; unknown codes still
+ * surface verbatim so the failure is diagnosable.
+ */
+function notificationErrorEntry(code, count) {
+  const entry = { code, count };
+  const hint = logic.notificationErrorHint(code);
+  if (hint) entry.hint = hint;
+  return entry;
+}
+
+/** FCM error message with any device token stripped before logging. */
+function safeFcmMessage(err, token) {
+  let message = err && typeof err.message === 'string' ? err.message : '';
+  if (token && message.includes(token)) message = message.split(token).join('<token>');
+  return message.slice(0, 300);
 }
 
 function createApp(options = {}) {
@@ -557,6 +577,20 @@ function createApp(options = {}) {
         let sent = 0;
         let failed = 0;
         let invalidRemoved = 0;
+        // Per-message FCM error codes -> count, returned as
+        // errorSummary so the admin UI can show why sends failed.
+        const errorCounts = new Map();
+        const loggedCodes = new Set();
+        const recordError = (code, err, token) => {
+          const key = typeof code === 'string' && code ? code : 'messaging/unknown-error';
+          errorCounts.set(key, (errorCounts.get(key) || 0) + 1);
+          if (!loggedCodes.has(key)) {
+            loggedCodes.add(key);
+            // Code + message only, never the device token.
+            console.error('[toolrent-server] FCM message failed:', key,
+              safeFcmMessage(err, token));
+          }
+        };
 
         for (let i = 0; i < tokens.length; i += NOTIFICATION_BATCH_SIZE) {
           const batch = tokens.slice(i, i + NOTIFICATION_BATCH_SIZE);
@@ -572,14 +606,20 @@ function createApp(options = {}) {
               data: { type: 'custom' },
             });
           } catch (err) {
-            // Never leak FCM internals; log the code class only.
-            console.error('[toolrent-server] FCM send failed:', err && err.code ? err.code : 'unknown-error');
+            // Whole-send failure: surface the FCM code + hint to the
+            // admin (never tokens or raw internals beyond the code).
+            const code = err && typeof err.code === 'string' && err.code
+              ? err.code : 'messaging/unknown-error';
+            console.error('[toolrent-server] FCM send failed:', code,
+              safeFcmMessage(err));
+            const extra = { errorSummary: [notificationErrorEntry(code, batch.length)] };
             if (isMessagingPermissionError(err)) {
               return fail(res, 502, 'notification-send-failed',
-                'Notification send failed. Check that the Firebase Cloud Messaging API is enabled for this project and that the server service account has permission to send FCM messages.');
+                'Notification send failed. Check that the Firebase Cloud Messaging API is enabled for this project and that the server service account has permission to send FCM messages.',
+                extra);
             }
             return fail(res, 502, 'notification-send-failed',
-              'Notification send failed. Try again.');
+              'Notification send failed. Try again.', extra);
           }
 
           const responses = (result && result.responses) || [];
@@ -590,6 +630,7 @@ function createApp(options = {}) {
               continue;
             }
             const code = response && response.error && response.error.code;
+            recordError(code, response && response.error, batch[j]);
             if (INVALID_TOKEN_CODES.has(code)) {
               // Dead token: delete every device doc holding it.
               for (const ref of byToken.get(batch[j]) || []) {
@@ -613,6 +654,9 @@ function createApp(options = {}) {
           sent,
           failed,
           invalidRemoved,
+          errorSummary: [...errorCounts.entries()]
+            .sort((a, b) => b[1] - a[1])
+            .map(([code, count]) => notificationErrorEntry(code, count)),
         });
       } catch (err) {
         return handleThrown(res, err);

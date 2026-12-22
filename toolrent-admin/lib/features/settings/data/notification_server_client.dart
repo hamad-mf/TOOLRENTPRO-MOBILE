@@ -5,6 +5,41 @@ import 'dart:io';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:http/http.dart' as http;
 
+/// One FCM error code from a send, with how many devices hit it
+/// and (when the server knows one) a hint for fixing the cause.
+class NotificationErrorSummary {
+  const NotificationErrorSummary({
+    required this.code,
+    required this.count,
+    this.hint,
+  });
+
+  /// FCM error code, e.g. `messaging/third-party-auth-error`.
+  final String code;
+
+  /// Devices that failed with this code.
+  final int count;
+
+  /// Server-provided fix hint, when it knows one.
+  final String? hint;
+
+  static List<NotificationErrorSummary> listFrom(Object? raw) {
+    if (raw is! List) return const [];
+    return [
+      for (final entry in raw)
+        if (entry is Map && entry['code'] is String)
+          NotificationErrorSummary(
+            code: entry['code'] as String,
+            count: (entry['count'] as num?)?.toInt() ?? 0,
+            hint:
+                entry['hint'] is String && (entry['hint'] as String).isNotEmpty
+                ? entry['hint'] as String
+                : null,
+          ),
+    ];
+  }
+}
+
 /// Result of a push-notification send, as reported by the
 /// ToolRent server (`POST /notifications/send`).
 class NotificationSendResult {
@@ -14,6 +49,7 @@ class NotificationSendResult {
     required this.sent,
     required this.failed,
     required this.invalidRemoved,
+    this.errorSummary = const [],
   });
 
   /// Shops the send targeted (active shops in the audience).
@@ -31,6 +67,10 @@ class NotificationSendResult {
   /// Stale/invalid device tokens the server removed.
   final int invalidRemoved;
 
+  /// Per-code FCM errors for devices that did not receive it
+  /// (including removed stale tokens). Empty on full success.
+  final List<NotificationErrorSummary> errorSummary;
+
   factory NotificationSendResult.fromMap(Map<String, dynamic> map) {
     int read(String key) => (map[key] as num?)?.toInt() ?? 0;
     return NotificationSendResult(
@@ -39,6 +79,7 @@ class NotificationSendResult {
       sent: read('sent'),
       failed: read('failed'),
       invalidRemoved: read('invalidRemoved'),
+      errorSummary: NotificationErrorSummary.listFrom(map['errorSummary']),
     );
   }
 }
@@ -50,6 +91,7 @@ class NotificationSendException implements Exception {
     this.message, {
     this.errorCode,
     this.statusCode,
+    this.errorSummary = const [],
   });
 
   final String message;
@@ -57,6 +99,9 @@ class NotificationSendException implements Exception {
   /// Server `error` code from a `{error, message}` response, if any.
   final String? errorCode;
   final int? statusCode;
+
+  /// FCM error codes from a whole-send failure, when reported.
+  final List<NotificationErrorSummary> errorSummary;
 
   @override
   String toString() => message;
@@ -184,6 +229,9 @@ class HttpNotificationServerClient implements NotificationServerClient {
                   '(server error ${response.statusCode}). Try again.',
         errorCode: error is String ? error : null,
         statusCode: response.statusCode,
+        errorSummary: NotificationErrorSummary.listFrom(
+          decoded?['errorSummary'],
+        ),
       );
     }
 

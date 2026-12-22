@@ -114,9 +114,18 @@ class _SendNotificationsScreenState
       await _showResultDialog(result);
     } on NotificationSendException catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text(e.message)));
+      final first = e.errorSummary.isEmpty ? null : e.errorSummary.first;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            first == null
+                ? e.message
+                : '${e.message}\nError: ${first.code}'
+                      '${first.hint == null ? '' : '\n${first.hint}'}',
+          ),
+          duration: const Duration(seconds: 8),
+        ),
+      );
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
@@ -129,16 +138,30 @@ class _SendNotificationsScreenState
 
   Future<void> _showResultDialog(NotificationSendResult result) {
     final noDevices = result.devices == 0;
+    final allFailed = !noDevices && result.sent == 0 && result.failed > 0;
+    final partiallySent = result.sent > 0 && result.failed > 0;
+    final theme = Theme.of(context);
     return showDialog<void>(
       context: context,
       builder: (context) => AlertDialog(
         icon: Icon(
           noDevices
               ? Icons.notifications_off_outlined
+              : allFailed
+              ? Icons.error_outline
               : Icons.notifications_active_outlined,
           size: 36,
+          color: allFailed ? theme.colorScheme.error : null,
         ),
-        title: Text(noDevices ? 'No devices reached' : 'Notification sent'),
+        title: Text(
+          noDevices
+              ? 'No devices reached'
+              : allFailed
+              ? 'Notification failed'
+              : partiallySent
+              ? 'Notification partially sent'
+              : 'Notification sent',
+        ),
         content: SingleChildScrollView(
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -157,6 +180,33 @@ class _SendNotificationsScreenState
               Text('Sent: ${result.sent}'),
               Text('Failed: ${result.failed}'),
               Text('Invalid tokens removed: ${result.invalidRemoved}'),
+              if (result.errorSummary.isNotEmpty) ...[
+                const SizedBox(height: 16),
+                Text(
+                  'Errors',
+                  style: theme.textTheme.titleSmall?.copyWith(
+                    fontWeight: FontWeight.bold,
+                    color: theme.colorScheme.error,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                for (final error in result.errorSummary) ...[
+                  Text(
+                    '${error.code} ×${error.count}',
+                    style: const TextStyle(fontWeight: FontWeight.w600),
+                  ),
+                  if (error.hint != null)
+                    Text(
+                      error.hint!,
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: theme.colorScheme.onSurface.withValues(
+                          alpha: 0.7,
+                        ),
+                      ),
+                    ),
+                  const SizedBox(height: 8),
+                ],
+              ],
             ],
           ),
         ),
