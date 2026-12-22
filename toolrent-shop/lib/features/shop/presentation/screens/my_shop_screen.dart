@@ -4,6 +4,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../../../auth/domain/session.dart';
 import '../../../auth/domain/shop.dart';
+import '../../../customers/domain/customer_logic.dart' show formatIndianPhone;
 import '../../../auth/presentation/providers/auth_provider.dart';
 
 /// App version shown in My Shop. Keep in sync with pubspec version.
@@ -67,6 +68,42 @@ class MyShopScreen extends ConsumerWidget {
               ),
             ),
           ],
+          const SizedBox(height: 16),
+          _card(
+            context,
+            title: 'Shop contact',
+            children: [
+              if (shop.hasPhone)
+                ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  leading: const Icon(Icons.phone_outlined),
+                  title: Text(formatIndianPhone(shop.phone)),
+                  subtitle: const Text('Shown on customer invoices'),
+                  trailing: const Icon(Icons.call_outlined),
+                  onTap: () => _call(context, shop.phone),
+                )
+              else
+                const ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  leading: Icon(Icons.phone_missed_outlined),
+                  title: Text('No mobile number added'),
+                  subtitle: Text(
+                    'Ask the platform owner to add the shop '
+                    'mobile — it appears on invoices.',
+                  ),
+                ),
+              if (shop.email.trim().isNotEmpty) ...[
+                const Divider(height: 1),
+                ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  leading: const Icon(Icons.mail_outline),
+                  title: Text(shop.email.trim()),
+                  trailing: const Icon(Icons.open_in_new_outlined),
+                  onTap: () => _mail(context, shop.email.trim()),
+                ),
+              ],
+            ],
+          ),
           const SizedBox(height: 16),
           _card(
             context,
@@ -236,6 +273,16 @@ class MyShopScreen extends ConsumerWidget {
         ],
       ],
     );
+  }
+
+  Future<void> _call(BuildContext context, String phone) async {
+    final digits = phone.replaceAll(RegExp(r'[^0-9+]'), '');
+    final ok = await launchUrl(Uri.parse('tel:$digits'));
+    if (!ok && context.mounted) {
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('Shop mobile: $phone')));
+    }
   }
 
   Future<void> _mail(BuildContext context, String email) async {

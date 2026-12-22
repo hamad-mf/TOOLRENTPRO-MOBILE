@@ -1,11 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+
 import '../../../../shared/widgets/feedback/error_snackbar.dart';
 
 import '../../../../shared/widgets/buttons/primary_button.dart';
 import '../../../../shared/widgets/buttons/secondary_button.dart';
 import '../../../../shared/widgets/inputs/custom_text_field.dart';
 import '../../domain/shop.dart';
+import '../../domain/shop_contact.dart';
 import '../providers/shops_provider.dart';
 
 /// Create / edit shop form. Pass [shop] to edit, omit to create.
@@ -23,6 +25,8 @@ class _ShopFormScreenState extends ConsumerState<ShopFormScreen> {
   late final TextEditingController _nameController;
   late final TextEditingController _slugController;
   late final TextEditingController _systemNameController;
+  late final TextEditingController _phoneController;
+  late final TextEditingController _emailController;
   late final TextEditingController _maxUsersController;
   late final TextEditingController _maxToolsController;
 
@@ -40,6 +44,8 @@ class _ShopFormScreenState extends ConsumerState<ShopFormScreen> {
     _nameController = TextEditingController(text: shop?.name ?? '');
     _slugController = TextEditingController(text: shop?.slug ?? '');
     _systemNameController = TextEditingController(text: shop?.systemName ?? '');
+    _phoneController = TextEditingController(text: shop?.phone ?? '');
+    _emailController = TextEditingController(text: shop?.email ?? '');
     _maxUsersController = TextEditingController(text: '${shop?.maxUsers ?? 5}');
     _maxToolsController = TextEditingController(
       text: '${shop?.maxTools ?? 100}',
@@ -61,6 +67,8 @@ class _ShopFormScreenState extends ConsumerState<ShopFormScreen> {
     _nameController.dispose();
     _slugController.dispose();
     _systemNameController.dispose();
+    _phoneController.dispose();
+    _emailController.dispose();
     _maxUsersController.dispose();
     _maxToolsController.dispose();
     super.dispose();
@@ -88,6 +96,9 @@ class _ShopFormScreenState extends ConsumerState<ShopFormScreen> {
       systemName: _systemNameController.text.trim().isEmpty
           ? name
           : _systemNameController.text.trim(),
+      phone: _phoneController.text.trim(),
+      phoneNormalized: normalizeIndianPhone(_phoneController.text) ?? '',
+      email: _emailController.text.trim(),
       maxUsers: int.parse(_maxUsersController.text.trim()),
       maxTools: int.parse(_maxToolsController.text.trim()),
       active: _active,
@@ -184,6 +195,48 @@ class _ShopFormScreenState extends ConsumerState<ShopFormScreen> {
               label: 'System Name (optional)',
               hint: 'Defaults to the shop name',
               prefixIcon: Icons.badge_outlined,
+            ),
+            const SizedBox(height: 24),
+            Text('Contact', style: theme.textTheme.titleMedium),
+            const SizedBox(height: 4),
+            Text(
+              'Shown on the shop invoice. Mobile is required.',
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: theme.colorScheme.onSurface.withValues(alpha: 0.6),
+              ),
+            ),
+            const SizedBox(height: 12),
+            if (_isEditing && !widget.shop!.hasPhone) ...[
+              Card(
+                color: theme.colorScheme.errorContainer,
+                child: const ListTile(
+                  leading: Icon(Icons.phone_missed_outlined),
+                  title: Text('No mobile number yet'),
+                  subtitle: Text(
+                    'Add the shop mobile number to save this shop.',
+                  ),
+                ),
+              ),
+              const SizedBox(height: 12),
+            ],
+            CustomTextField(
+              controller: _phoneController,
+              label: 'Mobile Number *',
+              hint: 'e.g. 98765 43210',
+              prefixIcon: Icons.phone_outlined,
+              keyboardType: TextInputType.phone,
+              autofillHints: const [AutofillHints.telephoneNumber],
+              validator: validateShopPhone,
+            ),
+            const SizedBox(height: 16),
+            CustomTextField(
+              controller: _emailController,
+              label: 'Email (optional)',
+              hint: 'e.g. shop@example.com',
+              prefixIcon: Icons.mail_outline,
+              keyboardType: TextInputType.emailAddress,
+              autofillHints: const [AutofillHints.email],
+              validator: validateShopEmail,
             ),
             const SizedBox(height: 24),
             Text('Limits', style: theme.textTheme.titleMedium),

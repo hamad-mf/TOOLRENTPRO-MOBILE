@@ -1,53 +1,17 @@
-import 'dart:convert';
 import 'dart:typed_data';
 
-import 'package:flutter/services.dart' show rootBundle;
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 import 'package:printing/printing.dart';
 
+import '../../../core/pdf/pdf_fonts.dart';
 import '../domain/invoice_data.dart';
 
-/// PDF rendering + share/print for [InvoiceData].
-///
-/// Fonts: subsetted Noto Sans regular/bold (Latin, ₹, punctuation)
-/// with Noto Sans Malayalam as fallback, embedded from app assets
-/// so invoices render Unicode (₹, •, —, Malayalam names) instead
-/// of the built-in Helvetica, which has no Unicode support and
-/// failed generation. Font files ship base64-encoded
-/// (assets/fonts/*.ttf.b64, ~260 KB total) to keep the repo
-/// text-only; they are decoded once and cached. Noto fonts are
-/// licensed under the SIL Open Font License 1.1. Note: the pdf
-/// package does no complex-script shaping, so Malayalam renders
-/// legibly but without conjunct shaping — never a crash.
-Future<pw.ThemeData>? _themeFuture;
-
-Future<pw.Font> _loadFont(String asset) async {
-  final encoded = await rootBundle.loadString(asset);
-  final bytes = base64Decode(encoded.replaceAll(RegExp(r'\s'), ''));
-  return pw.Font.ttf(ByteData.sublistView(bytes));
-}
-
-Future<pw.ThemeData> _invoiceTheme() {
-  return _themeFuture ??= () async {
-    final fonts = await Future.wait([
-      _loadFont('assets/fonts/NotoSans-Regular.ttf.b64'),
-      _loadFont('assets/fonts/NotoSans-Bold.ttf.b64'),
-      _loadFont('assets/fonts/NotoSansMalayalam-Regular.ttf.b64'),
-      _loadFont('assets/fonts/NotoSansMalayalam-Bold.ttf.b64'),
-    ]);
-    return pw.ThemeData.withFont(
-      base: fonts[0],
-      bold: fonts[1],
-      italic: fonts[0],
-      boldItalic: fonts[1],
-      fontFallback: [fonts[2], fonts[3]],
-    );
-  }();
-}
+/// PDF rendering + share/print for [InvoiceData]. Fonts come
+/// from the shared embedded Noto theme (core/pdf/pdf_fonts.dart).
 
 Future<Uint8List> buildInvoicePdf(InvoiceData invoice) async {
-  final theme = await _invoiceTheme();
+  final theme = await pdfFontTheme();
   final doc = pw.Document(
     title: '${invoice.title} ${invoice.fileName}',
     author: invoice.shopName,
@@ -109,6 +73,14 @@ Future<Uint8List> buildInvoicePdf(InvoiceData invoice) async {
             pw.Text(
               invoice.systemName,
               style: const pw.TextStyle(fontSize: 12, color: PdfColors.grey700),
+            ),
+          if (invoice.shopPhone.isNotEmpty || invoice.shopEmail.isNotEmpty)
+            pw.Text(
+              [
+                if (invoice.shopPhone.isNotEmpty) invoice.shopPhone,
+                if (invoice.shopEmail.isNotEmpty) invoice.shopEmail,
+              ].join('  •  '),
+              style: const pw.TextStyle(fontSize: 11, color: PdfColors.grey700),
             ),
           pw.SizedBox(height: 4),
           pw.Text(

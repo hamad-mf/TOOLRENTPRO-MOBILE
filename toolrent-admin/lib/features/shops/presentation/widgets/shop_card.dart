@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../shared/widgets/feedback/status_badge.dart';
 import '../../domain/shop.dart';
+import '../../domain/shop_contact.dart';
 
 /// Card for one shop in the shops list.
 class ShopCard extends StatelessWidget {
@@ -82,6 +83,14 @@ class ShopCard extends StatelessWidget {
                                   ? Icons.check_circle
                                   : Icons.block,
                             ),
+                            if (!shop.hasPhone)
+                              StatusBadge(
+                                label: 'No mobile',
+                                color: isDark
+                                    ? AppColors.warningDark
+                                    : AppColors.warning,
+                                icon: Icons.phone_missed_outlined,
+                              ),
                           ],
                         ),
                       ],
@@ -152,6 +161,20 @@ class ShopCard extends StatelessWidget {
                   ),
                 ],
               ),
+              if (shop.hasPhone || shop.email.trim().isNotEmpty) ...[
+                const SizedBox(height: 8),
+                Text(
+                  [
+                    if (shop.hasPhone) formatIndianPhone(shop.phone),
+                    if (shop.email.trim().isNotEmpty) shop.email.trim(),
+                  ].join(' • '),
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: theme.colorScheme.onSurface.withValues(alpha: 0.7),
+                  ),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ],
               const SizedBox(height: 12),
               Row(
                 children: [

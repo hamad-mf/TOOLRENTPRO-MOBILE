@@ -28,6 +28,14 @@ class Shop {
   final String name;
   final String slug;
   final String systemName;
+
+  /// Shop contact mobile as entered in the Admin app (required
+  /// there; empty on shops created before the field existed).
+  final String phone;
+  final String phoneNormalized;
+
+  /// Optional shop contact email.
+  final String email;
   final int maxUsers;
   final int maxTools;
   final bool active;
@@ -40,6 +48,9 @@ class Shop {
     required this.name,
     required this.slug,
     required this.systemName,
+    this.phone = '',
+    this.phoneNormalized = '',
+    this.email = '',
     required this.maxUsers,
     required this.maxTools,
     required this.active,
@@ -49,6 +60,8 @@ class Shop {
   });
 
   bool hasFeature(ShopFeature feature) => features.contains(feature);
+
+  bool get hasPhone => phone.trim().isNotEmpty;
 
   String get displayName => systemName.trim().isNotEmpty ? systemName : name;
 
@@ -61,6 +74,9 @@ class Shop {
       other.name == name &&
       other.slug == slug &&
       other.systemName == systemName &&
+      other.phone == phone &&
+      other.phoneNormalized == phoneNormalized &&
+      other.email == email &&
       other.maxUsers == maxUsers &&
       other.maxTools == maxTools &&
       other.active == active &&
@@ -82,6 +98,9 @@ class Shop {
     name,
     slug,
     systemName,
+    phone,
+    phoneNormalized,
+    email,
     maxUsers,
     maxTools,
     active,
@@ -97,6 +116,9 @@ class Shop {
       name: map['name'] as String? ?? '',
       slug: map['slug'] as String? ?? '',
       systemName: map['systemName'] as String? ?? '',
+      phone: map['phone'] as String? ?? '',
+      phoneNormalized: map['phoneNormalized'] as String? ?? '',
+      email: map['email'] as String? ?? '',
       maxUsers: (map['maxUsers'] as num?)?.toInt() ?? 1,
       maxTools: (map['maxTools'] as num?)?.toInt() ?? 1,
       active: map['active'] as bool? ?? true,
