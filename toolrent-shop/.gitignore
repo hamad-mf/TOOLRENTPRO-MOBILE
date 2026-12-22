@@ -51,3 +51,8 @@ app.*.map.json
 *firebase-adminsdk*.json
 *service-account*.json
 *-service-account*.json
+
+# Release signing secrets - NEVER commit (see RELEASE.md).
+key.properties
+*.jks
+*.keystore
