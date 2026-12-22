@@ -192,6 +192,7 @@ List<dynamic> overrides() => [
   platformSettingsProvider.overrideWith(
     (ref) => Stream.value(PlatformSettings.defaults),
   ),
+  installedAppVersionProvider.overrideWith((ref) async => '1.0.0+1'),
 ];
 
 void main() {
@@ -469,7 +470,7 @@ void main() {
         );
         expect(find.text('Usage & limits'), findsOneWidget);
         await tester.scrollUntilVisible(find.text('App version'), 300);
-        expect(find.text('1.0.0'), findsOneWidget);
+        expect(find.text('1.0.0+1'), findsOneWidget);
         expect(tester.takeException(), isNull);
       });
 

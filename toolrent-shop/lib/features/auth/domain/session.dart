@@ -7,11 +7,23 @@ class PlatformSettings {
     required this.platformName,
     required this.supportEmail,
     required this.maintenanceMode,
+    this.shopAppVersion = '',
+    this.shopAppUpdateUrl = '',
   });
 
   final String platformName;
   final String supportEmail;
   final bool maintenanceMode;
+
+  /// Latest released Shop app version set by the super admin
+  /// (pubspec format, e.g. `1.0.0+1`). Installs older than
+  /// this are blocked by the force-update popup. Empty (or
+  /// malformed) disables the check — fail open.
+  final String shopAppVersion;
+
+  /// Link the update popup's Update button opens (usually
+  /// the Play Store link).
+  final String shopAppUpdateUrl;
 
   static const defaults = PlatformSettings(
     platformName: 'ToolRent Pro',
@@ -24,10 +36,18 @@ class PlatformSettings {
       other is PlatformSettings &&
       other.platformName == platformName &&
       other.supportEmail == supportEmail &&
-      other.maintenanceMode == maintenanceMode;
+      other.maintenanceMode == maintenanceMode &&
+      other.shopAppVersion == shopAppVersion &&
+      other.shopAppUpdateUrl == shopAppUpdateUrl;
 
   @override
-  int get hashCode => Object.hash(platformName, supportEmail, maintenanceMode);
+  int get hashCode => Object.hash(
+    platformName,
+    supportEmail,
+    maintenanceMode,
+    shopAppVersion,
+    shopAppUpdateUrl,
+  );
 
   factory PlatformSettings.fromMap(Map<String, dynamic>? map) {
     if (map == null) return defaults;
@@ -35,6 +55,8 @@ class PlatformSettings {
       platformName: map['platformName'] as String? ?? defaults.platformName,
       supportEmail: map['supportEmail'] as String? ?? defaults.supportEmail,
       maintenanceMode: map['maintenanceMode'] as bool? ?? false,
+      shopAppVersion: map['shopAppVersion'] as String? ?? '',
+      shopAppUpdateUrl: map['shopAppUpdateUrl'] as String? ?? '',
     );
   }
 }

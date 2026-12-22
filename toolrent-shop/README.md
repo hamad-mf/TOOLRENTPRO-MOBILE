@@ -423,3 +423,60 @@ customer-service contact (hardcoded in
 it OFF in the Admin app returns users to the home screen
 automatically via the live settings stream. A settings read
 error fails open so shops are never locked out by a hiccup.
+
+## Force update (Shop App Update)
+
+The super admin sets the latest released Shop app version and
+an update link in the Admin app (Settings → Shop App Update),
+stored as `settings/platform.shopAppVersion` /
+`shopAppUpdateUrl`. On open — and live via the settings
+stream while the app is in use — a signed-in user whose
+installed version (read via `package_info_plus`, shown in
+My Shop) is older than the stored version gets a
+non-closable **Update Required** popup over the home screen:
+**Update** opens the link (usually Play Store), **Exit**
+closes the app. No close icon, barrier tap and back button
+do nothing.
+
+Rules: maintenance mode beats the update popup (maintenance
+screen shows first; the popup appears when maintenance ends),
+access-denied reasons beat both, and the login screen is
+never blocked (Firestore rules only let active users read
+`settings/platform`, so the check runs right after login).
+Empty/malformed stored version, an unreadable installed
+version, or a settings read error all fail open — no block.
+An empty/invalid update link disables the Update button and
+shows the support contact instead.
+
+### Release workflow (Hamad)
+
+1. Bump `version:` in `toolrent-shop/pubspec.yaml`
+   (e.g. `1.0.1+2`), build and release to the Play Store.
+2. Wait until the new version is actually live/available on
+   the Play Store for users.
+3. Only then, in the Admin app Settings → Shop App Update,
+   set **Latest Shop App Version** to that exact pubspec
+   version and **Update Link** to the Play Store link, and
+   Save Changes. Older installs are now forced to update.
+
+⚠️ Setting the stored version higher than the version
+available on the Play Store locks every shop user out —
+they are blocked but cannot update. If that happens, lower
+the stored version in the Admin app (or clear it) and the
+popup disappears live, no restart needed.
+
+### Test checklist (Hamad)
+
+1. Merge the PR, `git pull` at the repo root, `flutter pub get`
+   in both `toolrent-admin` and `toolrent-shop` (new package:
+   `package_info_plus` 8.3 line in the Shop app only).
+2. Run the Shop app, log in, check My Shop shows the real
+   app version (`1.0.0+1`).
+3. Admin app → Settings → Shop App Update: set version
+   `9.9.9+99` and any https link → Save Changes.
+4. Shop app: the Update Required popup appears (live, or on
+   next open after login). Try tapping outside it and the
+   back button — it must stay. Tap **Update** — the link
+   opens. Reopen the app, tap **Exit** — the app closes.
+5. Admin app: set the version back to `1.0.0+1` → Save.
+   Shop app is usable again, popup gone without restart.

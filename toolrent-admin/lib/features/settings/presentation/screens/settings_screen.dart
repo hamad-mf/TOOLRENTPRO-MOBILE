@@ -11,6 +11,7 @@ import '../../../../shared/widgets/inputs/custom_text_field.dart';
 import '../../../admin_key/domain/service_account_key.dart';
 import '../../../admin_key/presentation/providers/admin_key_provider.dart';
 import '../../data/settings_repository.dart';
+import '../../domain/shop_app_update_validation.dart';
 import '../providers/settings_provider.dart';
 import '../widgets/maintenance_confirm_dialog.dart';
 
@@ -31,6 +32,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   final _supportEmailController = TextEditingController(
     text: PlatformSettings.defaults.supportEmail,
   );
+  final _shopAppVersionController = TextEditingController();
+  final _shopAppUpdateUrlController = TextEditingController();
   bool _maintenanceMode = false;
   bool _maintenanceBusy = false;
   bool _populated = false;
@@ -41,6 +44,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   void dispose() {
     _platformNameController.dispose();
     _supportEmailController.dispose();
+    _shopAppVersionController.dispose();
+    _shopAppUpdateUrlController.dispose();
     super.dispose();
   }
 
@@ -49,6 +54,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     _populated = true;
     _platformNameController.text = settings.platformName;
     _supportEmailController.text = settings.supportEmail;
+    _shopAppVersionController.text = settings.shopAppVersion;
+    _shopAppUpdateUrlController.text = settings.shopAppUpdateUrl;
     _maintenanceMode = settings.maintenanceMode;
   }
 
@@ -99,6 +106,35 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   }
 
   Future<void> _handleSave() async {
+    final version = _shopAppVersionController.text.trim();
+    final updateUrl = _shopAppUpdateUrlController.text.trim();
+    // Inline errors already show under the fields; block the
+    // save until both are valid.
+    if (validateShopAppVersion(version) != null ||
+        validateShopAppUpdateUrl(updateUrl) != null) {
+      setState(() {});
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Fix the Shop App Update fields before saving.'),
+        ),
+      );
+      return;
+    }
+    // Version set but no link: older installs get blocked with
+    // a disabled Update button. Warn, but allow saving.
+    if (shopAppUpdateNeedsLinkWarning(version: version, updateUrl: updateUrl)) {
+      final confirmed = await showConfirmDialog(
+        context,
+        title: 'Save without an update link?',
+        message:
+            'Shop installs older than $version will be blocked '
+            'by the update popup, but its Update button will be '
+            'disabled because no link is set. Add the Play '
+            'Store link first if you have it.',
+        confirmLabel: 'Save Anyway',
+      );
+      if (!confirmed || !mounted) return;
+    }
     setState(() => _isLoading = true);
     try {
       await ref
@@ -108,6 +144,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               platformName: _platformNameController.text.trim(),
               supportEmail: _supportEmailController.text.trim(),
               maintenanceMode: _maintenanceMode,
+              shopAppVersion: version,
+              shopAppUpdateUrl: updateUrl,
             ),
           );
       if (!mounted) return;
@@ -238,6 +276,69 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                     prefixIcon: Icons.email,
                     keyboardType: TextInputType.emailAddress,
                     enabled: !_isLoading,
+                  ),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(height: 16),
+
+          // Shop App Update Card (force update)
+          Card(
+            child: Padding(
+              padding: const EdgeInsets.all(20),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Shop App Update',
+                    style: theme.textTheme.titleMedium?.copyWith(
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    'Set this to the latest released Shop app '
+                    'version. Older installs are blocked by a '
+                    'non-closable update popup until they update. '
+                    'Only raise it after the new version is live '
+                    'on the Play Store — setting it higher than '
+                    'the available version locks every shop out. '
+                    'Leave the version empty to disable.',
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: theme.colorScheme.onSurface.withValues(alpha: 0.7),
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                  CustomTextField(
+                    controller: _shopAppVersionController,
+                    label: 'Latest Shop App Version',
+                    hint: '1.0.0+1',
+                    prefixIcon: Icons.system_update_outlined,
+                    enabled: !_isLoading,
+                    errorText: validateShopAppVersion(
+                      _shopAppVersionController.text,
+                    ),
+                    helperText:
+                        'Pubspec format, e.g. 1.0.0+1. Saved with '
+                        'Save Changes below.',
+                    onChanged: (_) => setState(() {}),
+                  ),
+                  const SizedBox(height: 16),
+                  CustomTextField(
+                    controller: _shopAppUpdateUrlController,
+                    label: 'Update Link',
+                    hint: 'https://play.google.com/store/apps/details?id=…',
+                    prefixIcon: Icons.link_outlined,
+                    keyboardType: TextInputType.url,
+                    enabled: !_isLoading,
+                    errorText: validateShopAppUpdateUrl(
+                      _shopAppUpdateUrlController.text,
+                    ),
+                    helperText:
+                        'Opened by the popup\'s Update button '
+                        '(usually the Play Store link).',
+                    onChanged: (_) => setState(() {}),
                   ),
                 ],
               ),

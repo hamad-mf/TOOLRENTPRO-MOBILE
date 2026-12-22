@@ -100,14 +100,16 @@ void main() {
     ) async {
       await pumpAt(tester, const SettingsScreen(), size: size);
       expect(tester.takeException(), isNull);
-      // Platform Identity, System Status and Service Account Key.
+      // Platform Identity, Shop App Update, System Status and
+      // Service Account Key.
       final cards = find.byType(Card);
-      expect(cards, findsNWidgets(3));
+      expect(cards, findsNWidgets(4));
       final widths = [
-        for (var i = 0; i < 3; i++) tester.getSize(cards.at(i)).width,
+        for (var i = 0; i < 4; i++) tester.getSize(cards.at(i)).width,
       ];
       expect(widths[1], widths[0]);
       expect(widths[2], widths[0]);
+      expect(widths[3], widths[0]);
       // Full available width (screen minus the 16px page padding).
       expect(widths[0], size.width - 32);
     });
@@ -159,7 +161,7 @@ void main() {
       expect(find.text(label), findsNothing);
     }
     final cards = find.byType(Card);
-    expect(cards, findsNWidgets(3));
+    expect(cards, findsNWidgets(4));
     expect(
       tester.getSize(cards.at(1)).width,
       tester.getSize(cards.at(0)).width,

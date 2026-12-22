@@ -8,11 +8,22 @@ class PlatformSettings {
     required this.platformName,
     required this.supportEmail,
     required this.maintenanceMode,
+    this.shopAppVersion = '',
+    this.shopAppUpdateUrl = '',
   });
 
   final String platformName;
   final String supportEmail;
   final bool maintenanceMode;
+
+  /// Latest released Shop app version (pubspec format, e.g.
+  /// `1.0.0+1`). Shop installs older than this are blocked by
+  /// a non-closable update popup. Empty disables the check.
+  final String shopAppVersion;
+
+  /// Link the update popup's Update button opens (usually the
+  /// Play Store link).
+  final String shopAppUpdateUrl;
 
   static const defaults = PlatformSettings(
     platformName: 'ToolRent Pro',
@@ -20,10 +31,26 @@ class PlatformSettings {
     maintenanceMode: false,
   );
 
+  PlatformSettings copyWith({
+    String? platformName,
+    String? supportEmail,
+    bool? maintenanceMode,
+    String? shopAppVersion,
+    String? shopAppUpdateUrl,
+  }) => PlatformSettings(
+    platformName: platformName ?? this.platformName,
+    supportEmail: supportEmail ?? this.supportEmail,
+    maintenanceMode: maintenanceMode ?? this.maintenanceMode,
+    shopAppVersion: shopAppVersion ?? this.shopAppVersion,
+    shopAppUpdateUrl: shopAppUpdateUrl ?? this.shopAppUpdateUrl,
+  );
+
   Map<String, dynamic> toMap() => {
     'platformName': platformName,
     'supportEmail': supportEmail,
     'maintenanceMode': maintenanceMode,
+    'shopAppVersion': shopAppVersion,
+    'shopAppUpdateUrl': shopAppUpdateUrl,
   };
 
   factory PlatformSettings.fromMap(Map<String, dynamic>? map) {
@@ -32,6 +59,8 @@ class PlatformSettings {
       platformName: map['platformName'] as String? ?? defaults.platformName,
       supportEmail: map['supportEmail'] as String? ?? defaults.supportEmail,
       maintenanceMode: map['maintenanceMode'] as bool? ?? false,
+      shopAppVersion: map['shopAppVersion'] as String? ?? '',
+      shopAppUpdateUrl: map['shopAppUpdateUrl'] as String? ?? '',
     );
   }
 }
@@ -39,9 +68,10 @@ class PlatformSettings {
 abstract class SettingsRepository {
   Stream<PlatformSettings> watchSettings();
 
-  /// Saves platform identity fields only. Maintenance mode is
-  /// deliberately excluded so saving the form can never silently
-  /// revert a maintenance toggle made (or confirmed) separately.
+  /// Saves platform identity + Shop App Update fields only.
+  /// Maintenance mode is deliberately excluded so saving the
+  /// form can never silently revert a maintenance toggle made
+  /// (or confirmed) separately.
   Future<void> saveSettings(PlatformSettings settings);
 
   /// Persists the maintenance flag immediately, on its own.
@@ -68,6 +98,8 @@ class FirestoreSettingsRepository implements SettingsRepository {
     return _doc.set({
       'platformName': settings.platformName,
       'supportEmail': settings.supportEmail,
+      'shopAppVersion': settings.shopAppVersion,
+      'shopAppUpdateUrl': settings.shopAppUpdateUrl,
       'updatedAt': FieldValue.serverTimestamp(),
     }, SetOptions(merge: true));
   }
@@ -103,23 +135,15 @@ class MockSettingsRepository implements SettingsRepository {
 
   @override
   Future<void> saveSettings(PlatformSettings settings) async {
-    // Identity only, mirroring the Firestore implementation:
-    // maintenanceMode is never touched here.
-    _settings = PlatformSettings(
-      platformName: settings.platformName,
-      supportEmail: settings.supportEmail,
-      maintenanceMode: _settings.maintenanceMode,
-    );
+    // Identity + update fields only, mirroring the Firestore
+    // implementation: maintenanceMode is never touched here.
+    _settings = settings.copyWith(maintenanceMode: _settings.maintenanceMode);
     _emit();
   }
 
   @override
   Future<void> setMaintenanceMode(bool enabled) async {
-    _settings = PlatformSettings(
-      platformName: _settings.platformName,
-      supportEmail: _settings.supportEmail,
-      maintenanceMode: enabled,
-    );
+    _settings = _settings.copyWith(maintenanceMode: enabled);
     _emit();
   }
 }

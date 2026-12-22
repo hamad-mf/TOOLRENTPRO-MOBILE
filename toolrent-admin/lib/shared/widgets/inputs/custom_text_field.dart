@@ -6,6 +6,7 @@ class CustomTextField extends StatelessWidget {
   final String? label;
   final String? hint;
   final String? errorText;
+  final String? helperText;
   final IconData? prefixIcon;
   final Widget? suffixIcon;
   final bool obscureText;
@@ -25,6 +26,7 @@ class CustomTextField extends StatelessWidget {
     this.label,
     this.hint,
     this.errorText,
+    this.helperText,
     this.prefixIcon,
     this.suffixIcon,
     this.obscureText = false,
@@ -57,6 +59,8 @@ class CustomTextField extends StatelessWidget {
         labelText: label,
         hintText: hint,
         errorText: errorText,
+        helperText: helperText,
+        helperMaxLines: 4,
         prefixIcon: prefixIcon != null ? Icon(prefixIcon) : null,
         suffixIcon: suffixIcon,
         counterText: '', // Hide character counter

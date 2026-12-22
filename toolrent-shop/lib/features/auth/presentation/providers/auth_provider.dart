@@ -1,5 +1,6 @@
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:package_info_plus/package_info_plus.dart';
 
 import '../../data/auth_repository.dart';
 import '../../domain/app_user.dart';
@@ -43,7 +44,24 @@ final currentShopProvider = StreamProvider<Shop?>((ref) {
   return ref.watch(authRepositoryProvider).watchShop(shopId);
 });
 
-/// Platform settings (hard maintenance block, support email).
+/// Installed app version in pubspec format (`1.0.0+1`), read
+/// from the platform package info. Empty string when it cannot
+/// be read — the force-update check fails open on empty, and
+/// My Shop shows a placeholder instead of a wrong version.
+final installedAppVersionProvider = FutureProvider<String>((ref) async {
+  try {
+    final info = await PackageInfo.fromPlatform();
+    if (info.version.isEmpty) return '';
+    return info.buildNumber.isEmpty
+        ? info.version
+        : '${info.version}+${info.buildNumber}';
+  } catch (_) {
+    return '';
+  }
+});
+
+/// Platform settings (hard maintenance block, force-update
+/// version/link, support email).
 final platformSettingsProvider = StreamProvider<PlatformSettings>(
   (ref) => ref.watch(authRepositoryProvider).watchSettings(),
 );
